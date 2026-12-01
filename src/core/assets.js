@@ -102,7 +102,9 @@ export async function loadAssets(names, onProgress) {
   await Promise.all(
     names.map(async (name) => {
       try {
-        const gltf = await loader.loadAsync(`${import.meta.env.BASE_URL}models/${name}.glb`);
+        const url = `${import.meta.env.BASE_URL}models/${name}.glb`;
+        // one more try: sixty requests at once now and then get a 503 from the host, and a missing model is a hole in the street
+        const gltf = await loader.loadAsync(url).catch(() => loader.loadAsync(url));
         mergeColours(gltf);
         scenes.set(name, gltf.scene);
       } catch {
