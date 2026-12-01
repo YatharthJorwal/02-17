@@ -2,6 +2,7 @@
 // (docs/CONTRACT.md, "Dollhouse cut-away").
 import { Vector3 } from 'three';
 import { inherited } from '../core/assets.js';
+import { fadeVariant } from '../render/toon.js';
 
 const STOREY = 3.0;
 const _local = new Vector3();
@@ -31,7 +32,7 @@ export function createBuildings(app) {
       for (let n = node; n && n !== placement.root; n = n.parent) if (n.name === 'lift_cabin') mover = n;
       const floor = inherited(node, 'floor') ?? 0;
       maxFloor = Math.max(maxFloor, floor);
-      tagged.push({ node, floor, cut: u.cut, hideIn: u.hide_in ? String(u.hide_in).split(',') : null, mover });
+      tagged.push({ node, floor, cut: u.cut, hideIn: u.hide_in ? String(u.hide_in).split(',') : null, mover, fade: 1, goal: 1, shown: 1, meshes: null });
     });
     list.push({ id: placement.id, placement, tagged, maxFloor: Math.max(maxFloor - 1, 0) });
   }
@@ -65,7 +66,40 @@ export function createBuildings(app) {
           active &&
           (floor > state.floor ||
             (floor === state.floor && (t.cut === 'ceil' || t.cut === 's' || t.cut === 'e' || !!t.hideIn?.includes(state.room))));
-        t.node.visible = !hidden;
+        t.goal = hidden ? 0 : 1;
+      }
+    }
+  }
+
+  // Walls and roofs are rubbed out and drawn back in a few stop-motion steps, never popped.
+  const STEPS = 5;
+  function fadeAll(dt) {
+    for (const b of list) {
+      for (const t of b.tagged) {
+        if (t.fade === t.goal) continue;
+        const step = buildings.fadeTime > 0 ? dt / buildings.fadeTime : 1;
+        t.fade = t.goal > t.fade ? Math.min(t.fade + step, 1) : Math.max(t.fade - step, 0);
+        const shown = Math.round(t.fade * STEPS) / STEPS;
+        if (shown === t.shown) continue;
+        t.shown = shown;
+        t.node.visible = shown > 0;
+        if (!t.meshes) {
+          t.meshes = [];
+          t.node.traverse((m) => {
+            if (!m.isMesh) return;
+            (m.userData.fadedBy ??= new Set()).add(t);
+            t.meshes.push(m);
+          });
+        }
+        for (const m of t.meshes) {
+          if (!m.material.uniforms?.uFade) continue;
+          // its own copy of the material, made late: signs are painted (and re-materialed) after start-up
+          if (!m.material.userData.fades) m.material = fadeVariant(m.material);
+          // a mesh inside two fading groups (a wall of a floor) shows the fainter of the two
+          let least = 1;
+          for (const owner of m.userData.fadedBy) least = Math.min(least, owner.shown);
+          m.material.uniforms.uFade.value = least;
+        }
       }
     }
   }
@@ -75,11 +109,17 @@ export function createBuildings(app) {
     /** @type {{ building: string, room: string, floor: number } | null} */
     current: null,
 
+    /** Seconds a wall takes to go or come back. 0 = at once. */
+    fadeTime: 0.35,
+
     /** Which room a world point is in (for interaction points), with a margin for points on a wall. */
     roomAt(world, margin = 0.5) {
-      for (const b of list) {
-        const room = b.placement.rooms.find((r) => inZone(r, world, margin));
-        if (room) return `${b.id}:${room.id}`;
+      // truly inside a room first: a point close to a partition must not be given to the room next door
+      for (const reach of [0, margin]) {
+        for (const b of list) {
+          const room = b.placement.rooms.find((r) => inZone(r, world, reach));
+          if (room) return `${b.id}:${room.id}`;
+        }
       }
       return null;
     },
@@ -90,7 +130,16 @@ export function createBuildings(app) {
       const changed = next?.building !== cur?.building || next?.room !== cur?.room || next?.floor !== cur?.floor;
       buildings.current = next;
       if (changed || next) apply(next);
+      fadeAll(app.time.dt);
       if (changed) app.events.emit('interior:change', next);
+    },
+
+    /** Finish every fade now (a cut, not a transition). */
+    snap() {
+      const time = buildings.fadeTime;
+      buildings.fadeTime = 0;
+      fadeAll(0);
+      buildings.fadeTime = time;
     },
 
     /** Show a cut-away without the cat being there (intro, lift). Pass undefined to follow the cat again. */

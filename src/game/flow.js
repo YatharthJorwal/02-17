@@ -4,7 +4,10 @@ import { Vector3 } from 'three';
 import { DETAILS } from '../content/details.js';
 import { START } from '../content/layout.js';
 import { INTRO, THOUGHTS } from '../content/thoughts.js';
+import { ease } from '../core/tween.js';
+import { createBowl } from './bowl.js';
 import { createEasterEgg } from './easteregg.js';
+import { createFan } from './fan.js';
 import { createLift } from './lift.js';
 
 const _head = new Vector3();
@@ -21,6 +24,8 @@ export function createFlow(app) {
   const head = () => cat.headWorldPosition(_head).addScaledVector(cat.walker.up, 0.1);
 
   const lift = createLift(app);
+  const bowl = createBowl(app);
+  const fan = createFan(app);
   const egg = createEasterEgg(app, {
     onFirstKey: () => think('keyboard', true),
     onSolved: () => flow.state === 'play' && openCard('terminal'),
@@ -98,6 +103,7 @@ export function createFlow(app) {
   }
 
   function play({ blend = 0 } = {}) {
+    app.buildings.fadeTime = 0.35;
     app.buildings.setForced(undefined);
     app.buildings.update();
     cat.lookAt(null);
@@ -122,7 +128,8 @@ export function createFlow(app) {
     // down out of the sky to his building
     await rig.flyTo({ ...rig.poseOf(home.parts.cams.title, home.up, 14), fov: home.parts.cams.title.userData.fov ?? 35, duration: 3.6 });
     if (my !== run) return;
-    // through the wall, to the bed
+    // through the wall, to the bed: the roof and the front are rubbed out slowly as the camera comes in
+    app.buildings.fadeTime = 1.3;
     app.buildings.setForced({ building: 'home', room: 'room', floor: 1 });
     await rig.flyTo({ ...rig.poseOf(room.parts.cams.intro_bed, home.up, 2.4), fov: 30, duration: 2.8 });
     if (my !== run) return;
@@ -133,7 +140,10 @@ export function createFlow(app) {
     // the cat looks at whatever it is talking about
     const point = (id) => app.interactions.points.find((pt) => pt.id === id)?.world ?? null;
     const door = app.planet.localToWorld('home', new Vector3(1.05, 3.5, 2.0)); // his room's open door
-    const glance = [null, point('about'), point('pc'), door, null];
+    const glance = [point('clock'), point('about'), point('pc'), door, null];
+    cat.lookAt(glance[0]); // first the clock by the bed, then what it says
+    await app.tweens.wait(0.8);
+    if (my !== run) return;
     const lines = ui.bubble.say(INTRO, { anchor: head, onLine: (i) => cat.lookAt(glance[i] ?? null) });
     await app.tweens.wait(1.2);
     if (my !== run) return;
@@ -154,6 +164,7 @@ export function createFlow(app) {
     app.input.enabled = false;
     app.interactions.setEnabled(false);
     if (started) cat.setMode('cinematic');
+    app.buildings.fadeTime = 0.9;
     app.buildings.setForced(null);
     rig.setMode('title', { blend: started ? 2.6 : 0, snap: !started });
     ui.title.show({ canContinue: started });
@@ -182,6 +193,7 @@ export function createFlow(app) {
 
     update() {
       egg.update();
+      fan.update(app.time.dt);
       if (flow.state === 'play' && app.input.pressed('back') && !ui.card.isOpen) toTitle();
     },
   };
@@ -202,6 +214,11 @@ export function createFlow(app) {
     app.physics.reset();
     lift.reset();
     egg.reset();
+    bowl.reset();
+    fan.reset();
+    app.traffic?.reset();
+    app.people?.reset();
+    ui.clearSpeech();
     said.clear();
     started = false;
     toBed();
@@ -210,13 +227,55 @@ export function createFlow(app) {
 
   events.on('ui:back', () => flow.state === 'play' && toTitle());
 
-  events.on('point:focus', (pt) => {
-    const text = pt.kind === 'look' ? 'Look outside' : pt.kind === 'lift' ? (lift.floor ? 'Go down' : 'Go up') : pt.label || DETAILS[pt.id]?.title || pt.id;
-    ui.label.show({ text, anchor: () => pt.world });
-  });
+  // What the label over a point says: some of them change with what the point would do now.
+  const LABELS = {
+    look: () => 'Look outside',
+    lift: () => (lift.floor ? 'Go down' : 'Go up'),
+    bowl: () => (bowl.empty ? 'Pour some more' : 'Eat'),
+    fan: () => (fan.on ? 'Switch the fan off' : 'Switch the fan on'),
+    bell: () => 'Ring the bell',
+  };
+  const label = (pt) => ui.label.show({ text: LABELS[pt.kind]?.() ?? (pt.label || DETAILS[pt.id]?.title || pt.id), anchor: () => pt.world });
+  const relabel = (pt) => app.interactions.focused === pt && label(pt);
+  events.on('point:focus', label);
   events.on('point:blur', () => ui.label.hide());
+  events.on('ui:meow', () => flow.state === 'play' && cat.mode === 'play' && cat.act('meow'));
 
-  app.interactions.on('thought', (pt) => think(pt.id));
+  // The cat looks at the thing, then says what it thinks of it.
+  app.interactions.on('thought', async (pt) => {
+    cat.lookAt(pt.world);
+    await app.tweens.wait(0.45);
+    await think(pt.id);
+    cat.lookAt(null);
+  });
+  app.interactions.on('bowl', async (pt) => {
+    if (bowl.busy) return;
+    if (bowl.empty) {
+      think('bowl_pour');
+      await bowl.pour();
+    } else {
+      await bowl.eat(pt.world);
+      think(bowl.empty ? 'bowl_empty' : 'bowl_eat');
+    }
+    relabel(pt);
+  });
+  app.interactions.on('fan', (pt) => {
+    think(fan.toggle() ? 'fan_on' : 'fan_off');
+    relabel(pt);
+  });
+  // A poked lamp stutters, goes dark for a moment and comes back.
+  app.interactions.on('lamp', (pt) => {
+    app.render.blink(app.planet.get(pt.placement).root);
+    app.audio.play('buzz');
+    think('lamp');
+  });
+  app.interactions.on('bell', (pt) => {
+    const bell = app.planet.get(pt.placement)?.parts.byName.bell;
+    const swing = { t: 0 };
+    app.audio.play('bell');
+    if (bell) app.tweens.to(swing, { t: 1 }, { duration: 3, ease: ease.linear, onUpdate: () => (bell.rotation.x = 0.5 * (1 - swing.t) ** 2 * Math.sin(swing.t * 22)) });
+    think('bell', true);
+  });
   app.interactions.on('card', (pt) => openCard(pt.id));
   app.interactions.on('look', lookOutside);
   app.interactions.on('lift', rideLift);

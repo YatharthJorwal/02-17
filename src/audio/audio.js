@@ -77,6 +77,31 @@ export function createAudio(app) {
     gate() {
       for (let i = 0; i < 5; i++) hiss({ freq: 3200, q: 4, peak: 0.05, decay: 0.03, at: i * 0.09 });
     },
+    // a small car's two-note horn
+    horn() {
+      const f = { type: 'lowpass', freq: 1700 };
+      for (const from of [415, 523]) tone({ type: 'square', from, peak: 0.045, attack: 0.012, decay: 0.3, filter: f });
+    },
+    // a brass temple bell: partials that do not line up, ringing a long time
+    bell() {
+      [1, 2.76, 5.4, 8.93].forEach((k, i) => tone({ from: 610 * k, peak: 0.1 / (i + 1), attack: 0.003, decay: 2.4 / (i * 0.7 + 1) }));
+    },
+    crunch() {
+      for (let i = 0; i < 4; i++) hiss({ freq: 2200 + Math.random() * 900, q: 2, peak: 0.07, decay: 0.045, at: i * 0.15 });
+    },
+    pour() {
+      for (let i = 0; i < 16; i++) hiss({ freq: 3000 + Math.random() * 2600, q: 3, peak: 0.05, decay: 0.03, at: i * 0.05 + Math.random() * 0.02 });
+    },
+    // a street lamp's choke giving up for a moment
+    buzz() {
+      tone({ type: 'sawtooth', from: 100, peak: 0.05, attack: 0.01, decay: 0.4, filter: { type: 'bandpass', freq: 2400, q: 6 } });
+      for (const at of [0.05, 0.16, 1.7, 1.86]) hiss({ freq: 5200, q: 8, peak: 0.045, decay: 0.04, at });
+    },
+    // a pedestal fan getting going
+    fan() {
+      hiss({ type: 'lowpass', freq: 520, peak: 0.1, attack: 0.3, decay: 1.1 });
+      tone({ from: 62, to: 118, peak: 0.05, attack: 0.3, decay: 0.9 });
+    },
   };
 
   function startAmbience() {

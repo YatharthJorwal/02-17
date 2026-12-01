@@ -33,6 +33,12 @@ const HTML = /* html */ `
       <g class="mute"><path d="M20.4 12.6 27 19.6" /><path d="M27.2 12.4 20.6 19.8" /></g>
     </svg>
   </button>
+  <button class="keys" aria-label="Show the controls" aria-pressed="false">
+    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4.4 9.6 27.8 9.2 28 22.6 4.2 23Z" /><path d="M9 14h.1M13.6 14h.1M18.2 14h.1M22.8 14h.1M10 18.6h12" />
+    </svg>
+  </button>
+  <button class="meow" aria-label="Meow"><span>meow</span></button>
   <div class="hints">
     <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk</span>
     <span><kbd>Shift</kbd> run</span>
@@ -40,6 +46,7 @@ const HTML = /* html */ `
     <span><kbd>E</kbd> poke</span>
     <span><kbd>M</kbd> meow</span>
   </div>
+  <div class="speeches"></div>
   <div class="label"><div class="label__in"><span></span><kbd>E</kbd></div></div>
   <div class="bubble"><i></i><i></i><div class="bubble__in"><span></span></div></div>
   <div class="card" role="dialog" aria-modal="false" aria-labelledby="card-title">
@@ -114,6 +121,23 @@ export function createUI(app) {
     el.style.visibility = _v.z < 1 ? 'visible' : 'hidden';
   }
 
+  // ---- what people say: small speech bubbles, one per speaker ----
+  const speeches = new Map(); // id -> { el, anchor, until }
+  function speech(id, { text, anchor, seconds = 2.8 }) {
+    let s = speeches.get(id);
+    if (!s) {
+      s = { el: Object.assign(document.createElement('div'), { className: 'speech' }) };
+      s.el.append(document.createElement('span'));
+      $('.speeches').append(s.el);
+      speeches.set(id, s);
+    }
+    s.el.firstChild.textContent = text;
+    s.anchor = anchor;
+    s.until = app.time.elapsed + seconds;
+    pin(s.el, anchor);
+    s.el.classList.add('on');
+  }
+
   // ---- thought bubble ----
   let saying = null; // { lines, index, t, typed, done, anchor, onLine }
   function endSaying() {
@@ -151,6 +175,13 @@ export function createUI(app) {
     const muted = e.currentTarget.getAttribute('aria-pressed') !== 'true';
     e.currentTarget.setAttribute('aria-pressed', String(muted));
     app.events.emit('ui:sound', muted);
+  });
+  $('.meow').addEventListener('click', () => app.events.emit('ui:meow'));
+  $('.keys').addEventListener('click', (e) => {
+    clearTimeout(ui.hud.timer);
+    const on = !hints.classList.contains('on');
+    hints.classList.toggle('on', on);
+    e.currentTarget.setAttribute('aria-pressed', String(on));
   });
   root.addEventListener('pointerdown', (e) => e.target.closest('button, a, .card') && e.stopPropagation());
 
@@ -194,8 +225,13 @@ export function createUI(app) {
         root.dataset.state = 'play';
         clock.disabled = false;
         hints.classList.add('on');
+        $('.keys').setAttribute('aria-pressed', 'true');
         clearTimeout(ui.hud.timer);
-        ui.hud.timer = setTimeout(() => hints.classList.remove('on'), 14000);
+        // the controls show themselves once, then wait behind their button
+        ui.hud.timer = setTimeout(() => {
+          hints.classList.remove('on');
+          $('.keys').setAttribute('aria-pressed', 'false');
+        }, 12000);
       },
       hide() {
         clock.disabled = true;
@@ -262,9 +298,22 @@ export function createUI(app) {
       },
     },
 
+    /** A person says something: a small bubble over their head. The same id replaces its last line. */
+    speech,
+    clearSpeech() {
+      for (const s of speeches.values()) s.el.classList.remove('on');
+    },
+
     /** Once a frame, after the camera has moved. */
     update() {
       if (labelAnchor) pin(label, labelAnchor);
+      for (const s of speeches.values()) {
+        if (!s.until) continue;
+        if (app.time.elapsed > s.until) {
+          s.until = 0;
+          s.el.classList.remove('on');
+        } else pin(s.el, s.anchor);
+      }
       if (!saying) return;
       pin(bubble, bubbleAnchor, true);
       const s = saying;

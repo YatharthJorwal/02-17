@@ -46,9 +46,10 @@ export function createPlanet(app, layout) {
 
     const owner = parent ?? { id: entry.id, rooms: [], zones: {}, members: [] };
     const placement = parent
-      ? { id: entry.id, asset: entry.asset, root, parts, owner }
+      ? { id: entry.id, asset: entry.asset, entry, root, parts, owner }
       : Object.assign(owner, {
           asset: entry.asset,
+          entry,
           root,
           parts,
           owner,
@@ -82,9 +83,21 @@ export function createPlanet(app, layout) {
     for (const node of parts.dyns) app.physics.addDynamic(node);
   }
 
+  const standing = [...placements.values()].filter((p) => p.owner === p);
+
   return {
     placements,
     get: (id) => placements.get(id),
+    /** Do not draw what is behind the planet: on a small world most of it is. `others`: roots that move about. */
+    cull(camera, others = []) {
+      const d = camera.position.length();
+      // how far round the camera sees ground, how far a 12 m roof still shows above that, and the width of a building
+      const reach = Math.acos(Math.min(1, PLANET_RADIUS / d)) + Math.acos(PLANET_RADIUS / (PLANET_RADIUS + 12)) + 0.15;
+      const min = Math.cos(Math.min(Math.PI, reach));
+      _dir.copy(camera.position).divideScalar(d);
+      for (const p of standing) p.root.visible = p.up.dot(_dir) > min;
+      for (const root of others) root.visible = root.position.dot(_dir) > min * root.position.length();
+    },
     /** World point -> the placement's own frame (+Y up, +Z front), in place. */
     worldToLocal: (id, v) => v.applyMatrix4(placements.get(id).owner.inverse),
     localToWorld: (id, v) => v.applyMatrix4(placements.get(id).owner.root.matrixWorld),

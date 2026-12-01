@@ -289,6 +289,108 @@ kbd {
   box-shadow: 0 2px 0 rgba(4, 5, 18, 0.55);
 }
 
+/* ---- In play: the controls button under the sound button, the meow button ---- */
+#ui .keys {
+  position: absolute;
+  right: 20px;
+  top: 70px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--paper);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.5s ease, rotate 0.3s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+#ui[data-state='play'] .keys {
+  opacity: 0.9;
+  visibility: visible;
+}
+#ui .keys:hover {
+  rotate: 6deg;
+  opacity: 1;
+}
+#ui .keys[aria-pressed='true'] {
+  color: var(--amber);
+}
+.keys svg {
+  width: 30px;
+  height: 30px;
+}
+#ui .meow {
+  position: absolute;
+  right: 26px;
+  bottom: 24px;
+  padding: 9px 20px 11px;
+  color: var(--ink);
+  font-family: var(--hand);
+  font-size: 21px;
+  font-weight: 700;
+  rotate: -4deg;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.5s ease, rotate 0.25s cubic-bezier(0.3, 1.8, 0.5, 1), scale 0.12s ease;
+}
+#ui .meow::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--amber);
+  border: 2.5px solid var(--ink);
+  border-radius: 16px 18px 6px 18px;
+  filter: url(#rough);
+  box-shadow: 3px 4px 0 rgba(4, 5, 18, 0.5);
+}
+#ui[data-state='play'] .meow {
+  opacity: 1;
+  visibility: visible;
+}
+#ui .meow:hover {
+  rotate: 2deg;
+}
+#ui .meow:active {
+  scale: 0.92;
+}
+
+/* ---- What people say: smaller than the cat's thoughts, with a tail instead of thought dots ---- */
+.speech {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  pointer-events: none;
+}
+.speech.on {
+  opacity: 1;
+}
+.speech span {
+  display: block;
+  position: relative;
+  translate: -50% calc(-100% - 16px);
+  max-width: 230px;
+  padding: 4px 12px 6px;
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1.2;
+  text-align: center;
+  rotate: 1.5deg;
+}
+.speech span::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #fff7e2;
+  border: 2.5px solid var(--ink);
+  border-radius: 14px 14px 14px 3px;
+  filter: url(#rough);
+  box-shadow: 2px 3px 0 rgba(4, 5, 18, 0.5);
+}
+
 /* ---- Paper things: label, thought bubble, card. The rough edge is an SVG filter on a backing layer. ---- */
 .label,
 .bubble {

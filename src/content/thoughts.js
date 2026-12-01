@@ -2,7 +2,7 @@
 // A value may be an array: one is picked, never the same twice in a row.
 
 export const INTRO = [
-  '02:17.',
+  '02:17...', // said to the clock by the bed: the cat looks at it first
   "He's finally asleep. Took him long enough.",
   'The screen is still warm. So is the chair. Both are mine now.',
   "The door is open. He never learns.",
@@ -10,15 +10,36 @@ export const INTRO = [
 ];
 
 export const THOUGHTS = {
-  pc: ['He stares at this for hours. It has never once fed him.', 'Warm. Glowing. Useless.'],
-  window_look: ['The whole planet out there, and he looks at a rectangle.'],
+  pc: [
+    'He stares at this for hours. It has never once fed him.',
+    'Warm. Glowing. Useless.',
+    'Forty tabs. One of them is playing music. He will never find which.',
+    'He calls it work. It looks exactly like sitting.',
+    'The little arrow runs when he moves his hand. I have tried to catch it. I will try again.',
+    'He talks to it at night. It never answers. I, at least, blink.',
+    'It hums. I hum better.',
+  ],
+  window_look: [
+    'Rooftops, wires, one water tank. All of it mine after midnight.',
+    'Somebody left a light on down there. Careless. I approve.',
+    'Same lane as yesterday. I check anyway. That is the job.',
+    'A whole town to walk through, and he sleeps through it.',
+    'The moon is out. So am I, soon.',
+  ],
+  clock: ['02:17...', '02:17... It has said that for a while now.', '02:17... Still. Good. Morning is cancelled.'],
+  bowl_eat: ['Dry. Fish-shaped. Acceptable.', 'Crunch. He buys the cheap one. I have noticed.', 'One more. For strength.'],
+  bowl_empty: ['Empty. This is an emergency.', 'Empty. The bag, however, is not.'],
+  bowl_pour: ['Self-service. He must never know.', 'The bag never ends. I do not ask why.'],
+  fan_on: ['Wind, on demand. I am a god.', 'It turns its head and looks at nothing. Relatable.'],
+  fan_off: ['Off. Now he will sweat. Justice.', 'Quiet. I prefer to be the only thing here that purrs.'],
   locked_bath: ['The room of water. No.'],
   locked_1: ['Closed. I will remember this.'],
   locked_2: ['Not my door. Yet.'],
   locked_3: ['Someone behind this one snores.'],
   lift_first: ['The box that goes down. I press nothing. It simply knows.'],
   street_first: ['Outside. Smells like chai and a little like rain.'],
-  street_lamp: ['A small sun. Badly installed.', 'Moths. Later.'],
+  lamp: ['I touched it and it went out. I am very powerful.', 'A small sun. Badly installed.', 'It hums when it is nervous.', 'Moths. Later.'],
+  bell: ['Loud. I meant to do that.', 'One ring. Somebody up there owes me fish.'],
   keyboard: ['Warm. I live here now.'],
   nap: ['Five minutes.'],
 };

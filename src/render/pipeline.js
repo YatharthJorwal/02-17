@@ -5,7 +5,7 @@ import { SIGNS } from '../content/signs.js';
 import { createGround } from './ground.js';
 import { paintSign } from './signs.js';
 import { createSky } from './sky.js';
-import { MAX_LIGHTS, shared, toonFor } from './toon.js';
+import { MAX_LIGHTS, paletteFor, shared, toonFor } from './toon.js';
 
 const _axis = new Vector3();
 
@@ -99,16 +99,29 @@ export function createRender(app) {
     ground,
     lights,
 
-    /** Give a loaded asset the look: toon materials, its light pools, its painted signs. */
-    adopt(root, parts) {
+    /**
+     * Give a loaded asset the look: toon materials, its light pools, its painted signs.
+     * paint and signs make this one copy its own (docs/CONTRACT.md section 8.2).
+     */
+    adopt(root, parts, { paint, signs } = {}) {
       root.traverse((node) => {
         if (!node.isMesh) return;
-        node.material = Array.isArray(node.material) ? node.material.map(toonFor) : toonFor(node.material);
+        const palette = node.geometry.userData.palette; // a merged mesh: one material that looks up each colour
+        if (palette) node.material = paletteFor(palette.map((m) => toonFor(m, paint)));
+        else node.material = Array.isArray(node.material) ? node.material.map((m) => toonFor(m, paint)) : toonFor(node.material, paint);
       });
       for (const light of parts.lights ?? []) {
-        lights.push({ ...light, color: new Color(light.color), world: new Vector3(), gain: 1, order: 0 });
+        lights.push({ ...light, root, color: new Color(light.color), world: new Vector3(), gain: 1, order: 0, offUntil: 0 });
       }
-      for (const [id, node] of Object.entries(parts.signs ?? {})) if (SIGNS[id]) paintSign(node, SIGNS[id]);
+      for (const [id, node] of Object.entries(parts.signs ?? {})) {
+        const spec = signs?.[id] ?? SIGNS[id];
+        if (spec) paintSign(node, spec);
+      }
+    },
+
+    /** A poked lamp: the lights of this asset stutter, go dark for a moment and come back. */
+    blink(root, seconds = 2.2) {
+      for (const light of lights) if (light.root === root) light.offUntil = app.time.elapsed + seconds;
     },
 
     /** Where the player is and which way is up there: aims the moonlight and picks the nearest lights. */
@@ -130,6 +143,12 @@ export function createRender(app) {
         light.order = light.world.distanceTo(focus) - light.radius;
         // a tired tube light: mostly on, sometimes dipping, re-rolled 8 times a second
         if (light.flicker && tick !== stepped) light.gain = Math.random() < 0.12 ? 0.35 : 1;
+        if (light.offUntil) {
+          const left = light.offUntil - app.time.elapsed;
+          if (left <= 0) light.offUntil = 0;
+          // stutter at both ends, dark in the middle
+          if (tick !== stepped) light.gain = left <= 0 ? 1 : left > 1.7 || left < 0.4 ? (Math.random() < 0.5 ? 1 : 0.1) : 0.04;
+        }
       }
       stepped = tick;
       lights.sort((a, b) => a.order - b.order);

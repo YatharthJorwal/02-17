@@ -3,6 +3,10 @@
 //       'thought' the cat says a line from thoughts.js (same key)
 //       'look'    the window view
 //       'lift'    rides the lift
+//       'bowl'    eat, or pour when it is empty (game/bowl.js)     'fan'  switches the fan
+//       'lamp'    the lamp goes out for a moment                   'bell' rings it
+//       'person'  somebody to bother (life/people.js adds these points itself)
+// radius (optional) overrides the reach the model gave the point.
 // Rule 4: no phone number and no WhatsApp link, ever.
 
 const LINKS = {
@@ -42,6 +46,9 @@ export const DETAILS = {
   },
   window: { kind: 'look' },
   pc: { kind: 'thought' },
+  clock: { kind: 'thought', radius: 1.5 }, // reachable from the floor by the bedside table; on the bed the window is nearer
+  bowl: { kind: 'bowl' },
+  fan: { kind: 'fan' },
   locked_bath: { kind: 'thought' },
 
   // His building
@@ -73,7 +80,8 @@ export const DETAILS = {
     body: ['Letters go in here. He reads them in the morning, which for him is the afternoon.'],
     links: [LINKS.email],
   },
-  street_lamp: { kind: 'thought' },
+  lamp: { kind: 'lamp' }, // every street lamp and park lamp
+  bell: { kind: 'bell' },
 };
 
 // Points with no entry here fall back to a thought using their own label.

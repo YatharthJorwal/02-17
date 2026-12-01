@@ -3,6 +3,9 @@
 import { Color, DoubleSide, ShaderMaterial, Vector3, Vector4 } from 'three';
 
 export const MAX_LIGHTS = 12;
+export const MAX_DISCS = 10; // ground patches (render/ground.js)
+export const MAX_PATHS = 12;
+export const MAX_SLOTS = 32; // colours one merged mesh may carry (core/assets.js mergeColours)
 
 /** Uniforms every toon material shares; render/pipeline.js writes them once a frame. */
 export const shared = {
@@ -16,11 +19,24 @@ const vertexShader = /* glsl */ `
   varying vec3 vWorld;
   varying vec3 vNormal;
   varying vec2 vUv;
+  #ifdef PALETTE
+    // one mesh, many colours: each triangle carries the slot of its colour
+    attribute float aSlot;
+    uniform vec4 uPalette[${MAX_SLOTS}]; // colour, surface id
+    uniform vec3 uGlowPal[${MAX_SLOTS}];
+    flat varying vec4 vPaint;
+    flat varying vec3 vGlow;
+  #endif
   void main() {
     vec4 world = modelMatrix * vec4(position, 1.0);
     vWorld = world.xyz;
     vNormal = normalize(mat3(modelMatrix) * normal); // every object has scale 1
     vUv = uv;
+    #ifdef PALETTE
+      int slot = int(aSlot + 0.5);
+      vPaint = uPalette[slot];
+      vGlow = uGlowPal[slot];
+    #endif
     gl_Position = projectionMatrix * viewMatrix * world;
   }
 `;
@@ -31,6 +47,7 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uColor;
   uniform vec3 uEmissive;
   uniform float uOpacity;
+  uniform float uFade;
   uniform vec3 uMoonDir;
   uniform vec4 uLightPos[${MAX_LIGHTS}];
   uniform vec3 uLightCol[${MAX_LIGHTS}];
@@ -41,6 +58,10 @@ const fragmentShader = /* glsl */ `
   #ifdef GROUND
     uniform vec4 uRoads[2]; // plane normal, half width (m)
     uniform float uRadius;
+    uniform vec4 uDiscs[${MAX_DISCS}]; // centre direction, radius (m)
+    uniform vec4 uDiscInfo[${MAX_DISCS}]; // kind, ring path radius, ring path half width
+    uniform vec4 uPathA[${MAX_PATHS}]; // one end (world), half width
+    uniform vec4 uPathB[${MAX_PATHS}]; // other end (world), kind
   #endif
   float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
   float noise(vec3 p) {
@@ -51,11 +72,36 @@ const fragmentShader = /* glsl */ `
   varying vec3 vWorld;
   varying vec3 vNormal;
   varying vec2 vUv;
+  #ifdef PALETTE
+    flat varying vec4 vPaint;
+    flat varying vec3 vGlow;
+  #endif
+  #ifdef GROUND
+    // what a park or the market is floored with: 1 grass, 2 sand, 3 paving, 4 a trodden path
+    vec3 patchColor(float kind) {
+      float fine = noise(vWorld * 2.4);
+      // one return: the HLSL that Windows browsers compile this to warns about early ones
+      vec3 grass = mix(vec3(0.062, 0.135, 0.066), vec3(0.092, 0.178, 0.074), step(0.5, fine)) * (1.0 - 0.25 * step(0.8, noise(vWorld * 7.0)));
+      vec3 sand = mix(vec3(0.270, 0.225, 0.150), vec3(0.232, 0.190, 0.130), step(0.6, fine));
+      vec3 paving = mix(vec3(0.185, 0.180, 0.198), vec3(0.150, 0.148, 0.170), step(0.55, noise(vWorld * 1.3)));
+      vec3 path = mix(vec3(0.235, 0.200, 0.160), vec3(0.200, 0.170, 0.140), step(0.55, fine));
+      return kind < 1.5 ? grass : kind < 2.5 ? sand : kind < 3.5 ? paving : path;
+    }
+  #endif
 
   void main() {
+    // a wall that is going away is rubbed out in pencil strokes (world/buildings.js drives uFade)
+    if (uFade < 0.999 && fract((gl_FragCoord.x + gl_FragCoord.y) / 13.0 + (noise(vWorld * 3.0) - 0.5) * 0.5) > uFade) discard;
     vec3 n = normalize(vNormal);
     if (!gl_FrontFacing) n = -n;
     vec3 base = uColor;
+    vec3 glow = uEmissive;
+    float id = uId;
+    #ifdef PALETTE
+      base = vPaint.rgb;
+      glow = vGlow;
+      id = vPaint.a;
+    #endif
 
     #ifdef USE_SIGN
       base = texture2D(uMap, vUv).rgb;
@@ -67,6 +113,21 @@ const fragmentShader = /* glsl */ `
       float blot = noise(vWorld * 0.35) * 0.6 + noise(vWorld * 1.7) * 0.4;
       base = mix(vec3(0.150, 0.130, 0.140), vec3(0.190, 0.165, 0.160), step(0.5, blot));
       base = mix(base, vec3(0.115, 0.105, 0.125), step(0.72, blot));
+      float rough = (noise(vWorld * 2.3) - 0.5) * 0.3; // edges drawn by hand
+      for (int i = 0; i < ${MAX_DISCS}; i++) {
+        if (uDiscInfo[i].x < 0.5) continue;
+        float d = distance(n, uDiscs[i].xyz) * uRadius + rough;
+        if (d < uDiscs[i].w) base = patchColor(uDiscInfo[i].x);
+        if (uDiscInfo[i].y > 0.0 && abs(d - uDiscInfo[i].y) < uDiscInfo[i].z) base = patchColor(4.0);
+      }
+      vec3 here = n * uRadius;
+      for (int i = 0; i < ${MAX_PATHS}; i++) {
+        if (uPathB[i].w < 0.5) continue;
+        vec3 ab = uPathB[i].xyz - uPathA[i].xyz;
+        float t = clamp(dot(here - uPathA[i].xyz, ab) / dot(ab, ab), 0.0, 1.0);
+        // the straight line cuts under the ground: lift its nearest point back onto the planet
+        if (distance(here, normalize(uPathA[i].xyz + ab * t) * uRadius) + rough < uPathA[i].w) base = patchColor(uPathB[i].w);
+      }
       float road = 1e5;
       for (int i = 0; i < 2; i++) {
         float d = asin(clamp(abs(dot(n, uRoads[i].xyz)), 0.0, 1.0)) * uRadius - uRoads[i].w;
@@ -103,11 +164,11 @@ const fragmentShader = /* glsl */ `
     #ifdef USE_GLOW
       col = base; // a lit sign shows its paint as it is
     #endif
-    col += uEmissive;
+    col += glow;
 
     gl_FragColor = vec4(col, uOpacity);
     #include <colorspace_fragment>
-    gInfo = vec4((mat3(viewMatrix) * n).xy, uId, distance(vWorld, cameraPosition));
+    gInfo = vec4((mat3(viewMatrix) * n).xy, id, distance(vWorld, cameraPosition));
   }
 `;
 
@@ -122,6 +183,7 @@ export function toonMaterial({ color = new Color(1, 1, 1), emissive = new Color(
     uColor: { value: color },
     uEmissive: { value: emissive },
     uOpacity: { value: opacity },
+    uFade: { value: 1 },
     uId: { value: nextId() },
   };
   if (map) {
@@ -151,13 +213,53 @@ const nextId = () => (++ids * 0.137) % 1;
 
 const cache = new Map();
 
-/** The toon twin of a material from a GLB. Keyed on its name: the palette key (docs/CONTRACT.md section 3). */
-export function toonFor(source) {
+/**
+ * The toon twin of a material from a GLB. Keyed on its name: the palette key (docs/CONTRACT.md section 3).
+ * paint: { <material name>: '#rrggbb' } gives one placement its own colours (section 8.2).
+ */
+export function toonFor(source, paint) {
   if (source.isShaderMaterial) return source;
-  const key = `${source.name}|${source.opacity}|${source.side}`;
+  const hex = paint?.[source.name];
+  const key = `${source.name}|${source.opacity}|${source.side}|${hex ?? ''}`;
   if (!cache.has(key)) {
     const emissive = source.emissive ? source.emissive.clone().multiplyScalar(Math.min(source.emissiveIntensity ?? 1, 1.6)) : new Color(0, 0, 0);
-    cache.set(key, toonMaterial({ name: source.name, color: source.color?.clone(), emissive, opacity: source.opacity ?? 1, side: source.side }));
+    // a repainted glowing thing keeps glowing, in its new colour
+    if (hex && emissive.r + emissive.g + emissive.b > 0) emissive.set(hex).multiplyScalar(Math.min(source.emissiveIntensity ?? 1, 1.6));
+    const color = hex ? new Color(hex) : source.color?.clone();
+    cache.set(key, toonMaterial({ name: source.name, color, emissive, opacity: source.opacity ?? 1, side: source.side }));
   }
   return cache.get(key);
+}
+
+const palettes = new Map();
+
+/**
+ * One material for a merged mesh (core/assets.js mergeColours): slot i is drawn like twins[i].
+ * Keyed on the twins, so two buildings painted alike share it and a repainted one gets its own.
+ */
+export function paletteFor(twins) {
+  const key = twins.map((twin) => twin.uuid).join();
+  if (!palettes.has(key)) {
+    const paint = Array.from({ length: MAX_SLOTS }, () => new Vector4());
+    const glow = Array.from({ length: MAX_SLOTS }, () => new Vector3());
+    twins.forEach((twin, i) => {
+      const { uColor, uEmissive, uId } = twin.uniforms;
+      paint[i].set(uColor.value.r, uColor.value.g, uColor.value.b, uId.value);
+      glow[i].set(uEmissive.value.r, uEmissive.value.g, uEmissive.value.b);
+    });
+    const material = toonMaterial({ name: 'palette', side: twins[0].side });
+    material.defines.PALETTE = '';
+    material.uniforms.uPalette = { value: paint };
+    material.uniforms.uGlowPal = { value: glow };
+    palettes.set(key, material);
+  }
+  return palettes.get(key);
+}
+
+/** The same material with a fade of its own, for one mesh of a wall that can be rubbed out. */
+export function fadeVariant(material) {
+  const twin = material.clone();
+  twin.uniforms = { ...material.uniforms, uFade: { value: 1 } }; // everything else stays shared (lights, paint, a live sign)
+  twin.userData.fades = true;
+  return twin;
 }

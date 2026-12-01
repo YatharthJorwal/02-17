@@ -1,5 +1,6 @@
 // Interaction points: the nearest one in the cat's room gets focus; "interact" activates it.
 import { Vector3 } from 'three';
+import { DETAILS } from '../content/details.js';
 
 const _p = new Vector3();
 
@@ -8,7 +9,8 @@ export function createInteractions(app) {
   for (const placement of app.planet.placements.values()) {
     for (const pt of placement.parts.points) {
       const world = pt.node.getWorldPosition(new Vector3());
-      points.push({ ...pt, placement: placement.id, world, room: app.buildings.roomAt(world) });
+      // what a point does is content: details.js decides, the model's own kind is the fallback
+      points.push({ ...pt, kind: DETAILS[pt.id]?.kind ?? pt.kind, radius: DETAILS[pt.id]?.radius ?? pt.radius, placement: placement.id, world, room: app.buildings.roomAt(world) });
     }
   }
 
@@ -48,7 +50,7 @@ export function createInteractions(app) {
       }
     },
 
-    /** One handler per point kind (card, thought, look, lift). */
+    /** One handler per point kind (docs/CONTRACT.md section 8.3). */
     on(kind, handler) {
       handlers.set(kind, handler);
     },

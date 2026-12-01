@@ -24,6 +24,7 @@ export function createPhysics(app) {
 
   const dynamics = []; // { node, body, parentInv, startP, startQ, still }
   const movers = []; // { node, body }
+  let nap = true; // put every prop to sleep after the next step (a body just made or just moved cannot sleep before it)
   const byNode = new Map(); // col_ node -> collider
 
   // A collider for `node`, expressed in the frame whose inverse world matrix is `frameInv`.
@@ -95,7 +96,11 @@ export function createPhysics(app) {
       return body;
     },
 
-    /** A knockable prop. Its own mesh bounds are its collider; its origin is its centre of mass. */
+    /**
+     * A knockable prop. Its own mesh bounds are its collider; its origin is its centre of mass.
+     * It starts asleep (see `nap`): a cycle on its stand and an orange on a sloping crate stay as modelled until
+     * something hits them.
+     */
     addDynamic(node) {
       const body = bodyAt(RAPIER.RigidBodyDesc.dynamic().setLinearDamping(0.2).setAngularDamping(0.6), node);
       const inv = node.matrixWorld.clone().invert();
@@ -115,6 +120,7 @@ export function createPhysics(app) {
         startP: { x: t.x, y: t.y, z: t.z },
         startQ: { x: r.x, y: r.y, z: r.z, w: r.w },
         still: 0,
+        was: null, // where it was when `still` last started counting
       });
       return body;
     },
@@ -135,21 +141,28 @@ export function createPhysics(app) {
       }
       for (const d of dynamics) {
         if (d.body.isSleeping()) continue;
-        // Props on the ball never fall asleep by themselves (they rock by fractions of a millimetre).
-        const v = d.body.linvel();
-        const w = d.body.angvel();
-        const quiet = Math.hypot(v.x, v.y, v.z) < 0.06 && Math.hypot(w.x, w.y, w.z) < 0.3;
-        d.still = quiet ? d.still + 1 : 0;
-        if (d.still > 30) {
-          d.body.sleep();
-          continue;
-        }
+        // Props on the ball never fall asleep by themselves: on its one point of contact a box shivers a few
+        // millimetres, fast. So judge by where it is, not how fast: half a second in the same place is rest.
         const t = d.body.translation();
+        const q = d.body.rotation();
+        if (++d.still > 30 || !d.was) {
+          const w = d.was;
+          const stayed = w && Math.hypot(t.x - w.x, t.y - w.y, t.z - w.z) < 0.012 && Math.abs(q.x * w.qx + q.y * w.qy + q.z * w.qz + q.w * w.qw) > 0.9995;
+          d.was = { x: t.x, y: t.y, z: t.z, qx: q.x, qy: q.y, qz: q.z, qw: q.w };
+          d.still = 0;
+          if (stayed) {
+            d.was = null;
+            d.body.sleep();
+            continue;
+          }
+        }
         const r = Math.hypot(t.x, t.y, t.z);
         if (r < PLANET_RADIUS - 2 || r > PLANET_RADIUS + 30) resetOne(d);
       }
-      applyFieldGravity(world.bodies, app.field, GRAVITY);
+      if (!nap) applyFieldGravity(world.bodies, app.field, GRAVITY);
       world.step();
+      if (nap) for (const d of dynamics) d.body.sleep();
+      nap = false;
     },
 
     syncVisuals() {
@@ -164,6 +177,7 @@ export function createPhysics(app) {
     /** Put every prop back where it started. */
     reset() {
       dynamics.forEach(resetOne);
+      nap = true;
     },
 
     /** @returns {{ distance: number, collider: object } | null} */
@@ -179,6 +193,7 @@ export function createPhysics(app) {
     d.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     d.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
     d.still = 0;
+    d.was = null;
     d.synced = false;
   }
 

@@ -5,12 +5,16 @@ import { createAudio } from './audio/audio.js';
 import { createRig } from './camera/rig.js';
 import { createCat } from './cat/cat.js';
 import { LAYOUT, PLANET_RADIUS } from './content/layout.js';
+import { PEOPLE } from './content/people.js';
+import { TRAFFIC } from './content/traffic.js';
 import { loadAssets } from './core/assets.js';
 import { createEmitter } from './core/events.js';
 import { createInput } from './core/input.js';
 import { createLoop } from './core/loop.js';
 import { createTweens } from './core/tween.js';
 import { createFlow } from './game/flow.js';
+import { createPeople } from './life/people.js';
+import { createTraffic } from './life/traffic.js';
 import { createRender } from './render/pipeline.js';
 import { createUI } from './ui/ui.js';
 import { createBuildings } from './world/buildings.js';
@@ -33,7 +37,7 @@ async function boot() {
   app.tweens = createTweens();
   app.ui = createUI(app);
 
-  const names = [...new Set(LAYOUT.map((entry) => entry.asset)), 'cat'];
+  const names = [...new Set([...LAYOUT, ...TRAFFIC.fleet].map((entry) => entry.asset)), 'cat', 'person'];
   const [assets] = await Promise.all([
     loadAssets(names, (p) => app.ui.loading.set(p * 0.9)),
     RAPIER.init(),
@@ -48,7 +52,7 @@ async function boot() {
   app.field = createGravityField({ radius: PLANET_RADIUS });
   app.physics = createPhysics(app);
   app.planet = createPlanet(app, LAYOUT);
-  for (const placement of app.planet.placements.values()) app.render.adopt(placement.root, placement.parts);
+  for (const placement of app.planet.placements.values()) app.render.adopt(placement.root, placement.parts, placement.entry);
   app.physics.world.step(); // queries only see colliders after a step
 
   app.cat = createCat(app);
@@ -56,7 +60,10 @@ async function boot() {
   app.buildings = createBuildings(app);
   app.interactions = createInteractions(app);
   app.audio = createAudio(app);
+  app.traffic = createTraffic(app, TRAFFIC);
+  app.people = createPeople(app, PEOPLE);
 
+  const movers = [...app.traffic.vehicles, ...app.people.list].map((it) => it.root);
   const debugLines = query.has('debug') ? addDebugLines(app) : null;
 
   // The moonlight follows the player; from far away (title, the dive) it lights the side we look at.
@@ -77,6 +84,8 @@ async function boot() {
       app.input.sample();
       app.cat.fixedUpdate(dt);
       app.flow?.fixedUpdate(dt);
+      app.traffic.fixedUpdate(dt);
+      app.people.fixedUpdate(dt);
       app.physics.step(dt);
     },
     onFrame(dt, alpha) {
@@ -86,6 +95,8 @@ async function boot() {
       app.tweens.update(dt);
       app.physics.syncVisuals(alpha);
       app.cat.update(dt, alpha);
+      app.traffic.update(dt, alpha);
+      app.people.update(dt);
       app.buildings.update();
       app.interactions.update();
       app.flow?.update();
@@ -93,6 +104,7 @@ async function boot() {
       app.ui.update();
       app.audio.update();
       focusLight();
+      app.planet.cull(app.camera, movers);
       debugLines?.();
       app.render.render();
       app.input.endFrame();

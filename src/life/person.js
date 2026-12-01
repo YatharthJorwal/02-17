@@ -1,0 +1,188 @@
+// One person: the rigid-part puppet of person.glb (CONTRACT 8.5), posed in code 12 times a second like the cat.
+// A pose is a plain table of named joint angles (radians) plus a little repeating motion; JOINTS is the one
+// place those names become node rotations. A node the model lacks is skipped, so a placeholder never throws.
+const FPS = 12;
+const STRIDE = 0.62; // metres per step: one half swing of the legs
+
+// Named angle -> [node, rotation axis, sign]. A positive angle means what the name says.
+// three.js frame of the figure: faces +Z, +Y up. A positive turn about X tips +Y toward +Z, so a hanging limb
+// swings BACK: forward swings take sign -1. If the model disagrees, flip the sign here and nowhere else.
+export const JOINTS = {
+  lean: ['torso', 'x', 1], // torso leans forward
+  headYaw: ['head', 'y', 1], // head turns toward +X (atan2(x, z) of a target, as the cat's head does)
+  headPitch: ['head', 'x', 1], // head nods down
+  shoulderL: ['arm_l', 'x', -1], // upper arm swings forward
+  shoulderR: ['arm_r', 'x', -1],
+  elbowL: ['fore_l', 'x', -1], // forearm bends forward and up
+  elbowR: ['fore_r', 'x', -1],
+  hipL: ['leg_l', 'x', -1], // thigh swings forward
+  hipR: ['leg_r', 'x', -1],
+  kneeL: ['shin_l', 'x', 1], // shin folds back
+  kneeR: ['shin_r', 'x', 1],
+};
+// Keys a table may use that are not joints: drop lowers the hips (m, figure units), back moves them
+// backward (m), eyes is how open the eyes are (1 open, 0.1 shut, 1.3 wide).
+export const EXTRAS = ['drop', 'back', 'eyes'];
+
+// Optional parts (CONTRACT 8.5): hidden unless a person's look wears them.
+export const OPTIONAL = [
+  'hair_short', 'hair_long', 'hair_bun', 'hair_bald_ring', 'cap', 'turban', 'headscarf',
+  'moustache', 'beard', 'glasses', 'bindi', 'sleeve_l', 'sleeve_r', 'item_bag', 'item_glass', 'item_phone',
+  'dupatta', 'apron', 'shawl', 'skirt',
+];
+
+// angles: held. move: { key: [amplitude, period s, duty] } adds a bump of that size once per period, lasting
+// duty of it (1 = a smooth swell the whole period): breathing, a sip, a stir. Sitting drops the hips by a
+// thigh's length with thighs forward and shins down, so `at` is where the feet are, not the seat.
+export const POSES = {
+  stand: { angles: { shoulderL: 0.05, shoulderR: 0.05 }, move: { lean: [0.02, 4] } },
+  sit: {
+    angles: { drop: -0.42, hipL: 1.5, hipR: 1.5, kneeL: 1.5, kneeR: 1.5, shoulderL: 0.3, shoulderR: 0.3, elbowL: 0.5, elbowR: 0.5 },
+    move: { lean: [0.02, 4] },
+  },
+  squat: {
+    angles: { drop: -0.55, hipL: 2.0, hipR: 2.0, kneeL: 2.3, kneeR: 2.3, lean: 0.45, shoulderL: 0.6, shoulderR: 0.6, elbowL: 0.5, elbowR: 0.5 },
+    move: { headPitch: [0.08, 3] },
+  },
+  sip: {
+    angles: { shoulderL: 0.05, shoulderR: 0.25, elbowR: 0.9 },
+    move: { lean: [0.02, 4], shoulderR: [0.45, 7, 0.25], elbowR: [1.0, 7, 0.25], headPitch: [-0.25, 7, 0.25] },
+  },
+  cook: {
+    angles: { lean: 0.15, shoulderL: 0.4, elbowL: 1.0, shoulderR: 0.6, elbowR: 0.6, headPitch: 0.3 },
+    move: { shoulderR: [0.25, 1.1], elbowR: [0.3, 1.1] },
+  },
+  sleep: {
+    // slumped where they sat: chin on the chest, hands in the lap
+    angles: { drop: -0.42, hipL: 1.5, hipR: 1.5, kneeL: 1.4, kneeR: 1.6, lean: 0.45, headPitch: 0.6, headYaw: 0.25, shoulderL: 0.6, shoulderR: 0.6, elbowL: 0.8, elbowR: 0.8, eyes: 0.1 },
+    move: { lean: [0.04, 5] },
+  },
+  phone: {
+    angles: { headPitch: 0.45, shoulderL: 0.3, elbowL: 1.3, shoulderR: 0.5, elbowR: 1.6 },
+    move: { headPitch: [0.06, 3], lean: [0.02, 4] },
+  },
+  talk: {
+    angles: { shoulderL: 0.1, shoulderR: 0.4, elbowR: 1.2 },
+    move: { shoulderR: [0.5, 1.4], elbowR: [0.4, 1.4, 0.5], shoulderL: [0.3, 2.3, 0.4], elbowL: [0.6, 2.3, 0.4], headPitch: [0.1, 1.8] },
+  },
+  sweep: {
+    angles: { lean: 0.35, shoulderL: 0.8, shoulderR: 0.6, elbowL: 0.4, elbowR: 0.4, headPitch: 0.25 },
+    move: { shoulderL: [0.5, 1.6], shoulderR: [0.5, 1.6] },
+  },
+};
+
+// Reactions to the cat, laid over the pose for a few seconds (the weight eases in and out).
+export const GESTURES = {
+  greet: { seconds: 2, angles: { lean: 0.25, headPitch: 0.3, shoulderR: 0.4, elbowR: 0.6 } },
+  shoo: { seconds: 2, angles: { shoulderR: 2.4, elbowR: 0.3, lean: -0.05 }, move: { elbowR: [0.8, 0.5] } },
+  startle: { seconds: 1.4, angles: { back: -0.3, lean: -0.25, shoulderL: 0.9, shoulderR: 0.9, elbowL: 1.5, elbowR: 1.5, headPitch: -0.2, eyes: 1.3 } },
+  feed: { seconds: 3, angles: { lean: 0.4, shoulderR: 1.2, elbowR: 0.1, headPitch: 0.35 } },
+};
+
+const bump = (t, [amp, period, duty = 1]) => {
+  const phase = (t % period) / period;
+  return phase < duty ? amp * Math.sin((Math.PI * phase) / duty) : 0;
+};
+
+function addMoves(out, move, t, weight = 1) {
+  for (const key in move) out[key] = (out[key] ?? 0) + bump(t, move[key]) * weight;
+}
+
+/**
+ * The angles of a pose at time t, with walking and a gesture laid over it. Pure: tested in tests/people.test.js.
+ * @param {string} name a key of POSES
+ * @param {number} t seconds
+ * @param {{ stride?: number, walking?: boolean, gesture?: { name: string, t: number } | null }} [opts]
+ */
+export function anglesAt(name, t, { stride = 0, walking = false, gesture = null } = {}) {
+  const out = {};
+  if (walking) {
+    // legs and arms swing from the distance walked; the knee folds on the leg that swings back
+    const s = Math.sin(stride);
+    Object.assign(out, { hipL: 0.45 * s, hipR: -0.45 * s, kneeL: 0.6 * Math.max(0, -s), kneeR: 0.6 * Math.max(0, s) });
+    Object.assign(out, { shoulderL: -0.35 * s, shoulderR: 0.35 * s, elbowL: 0.25, elbowR: 0.25, lean: 0.05, drop: -0.025 * Math.abs(Math.cos(stride)) });
+  } else {
+    const pose = POSES[name] ?? POSES.stand;
+    Object.assign(out, pose.angles);
+    addMoves(out, pose.move, t);
+  }
+  const g = gesture && GESTURES[gesture.name];
+  if (g) {
+    const k = Math.max(0, Math.min(1, gesture.t / 0.2, (g.seconds - gesture.t) / 0.4));
+    for (const key in g.angles) out[key] = (out[key] ?? (key === 'eyes' ? 1 : 0)) * (1 - k) + g.angles[key] * k;
+    addMoves(out, g.move, gesture.t, k);
+  }
+  return out;
+}
+
+export function createPerson(byName) {
+  const node = {};
+  const rest = {};
+  for (const [joint] of Object.values(JOINTS).concat([['hips'], ['eye_l'], ['eye_r']])) {
+    if (!byName[joint] || node[joint]) continue;
+    node[joint] = byName[joint];
+    rest[joint] = { p: byName[joint].position.clone(), r: byName[joint].rotation.clone() };
+  }
+
+  let current = 'stand';
+  let clock = 0;
+  let stride = 0;
+  let moved = 0;
+  let held = 1;
+  let nextBlink = 1 + Math.random() * 3;
+  let gesture = null;
+
+  const person = {
+    /** Where the head turns, radians, added to the pose (yaw toward +X, pitch down). Set by people.js. */
+    look: { yaw: 0, pitch: 0 },
+
+    /** Show only the optional parts this look wears. */
+    setLook(look = {}) {
+      const wear = look.wear ?? [];
+      for (const name of OPTIONAL) if (byName[name]) byName[name].visible = wear.includes(name);
+    },
+
+    pose(name) {
+      current = POSES[name] ? name : 'stand';
+    },
+
+    /** A reaction over the pose: a key of GESTURES. Anything else is ignored. */
+    play(name) {
+      gesture = GESTURES[name] ? { name, t: 0 } : null;
+    },
+
+    get busy() {
+      return !!gesture;
+    },
+
+    /** @param {{ walked?: number }} state metres walked since the last update */
+    update(dt, { walked = 0 } = {}) {
+      clock += dt;
+      stride += (walked / STRIDE) * Math.PI;
+      moved += walked; // walking or not is judged over the whole 1/12 s, not one frame
+      if (gesture && (gesture.t += dt) > GESTURES[gesture.name].seconds) gesture = null;
+      held += dt;
+      if (held < 1 / FPS) return;
+      held %= 1 / FPS;
+
+      const a = anglesAt(current, clock, { stride, walking: moved > 1e-4, gesture });
+      moved = 0;
+      a.headYaw = (a.headYaw ?? 0) + person.look.yaw;
+      a.headPitch = (a.headPitch ?? 0) + person.look.pitch;
+      for (const key in JOINTS) {
+        const [name, axis, sign] = JOINTS[key];
+        if (node[name]) node[name].rotation[axis] = rest[name].r[axis] + sign * (a[key] ?? 0);
+      }
+      node.hips?.position.set(rest.hips.p.x, rest.hips.p.y + (a.drop ?? 0), rest.hips.p.z + (a.back ?? 0));
+
+      let open = a.eyes ?? 1;
+      if (open >= 1 && clock > nextBlink) {
+        open = 0.1;
+        if (clock > nextBlink + 0.16) nextBlink = clock + 2 + Math.random() * 4;
+      }
+      node.eye_l?.scale.set(1, open, 1);
+      node.eye_r?.scale.set(1, open, 1);
+    },
+  };
+  return person;
+}

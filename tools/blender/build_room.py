@@ -2,7 +2,8 @@
 
 Bed in the north-west corner with him asleep on his side, bedside table, window dressing, the desk setup
 (monitor + light bar, PC tower with a glowing glass side, keyboard on a desk mat, knockable props), a chair,
-a steel almirah, the closed bathroom door, posters, rug, cushion and the cat's bowl.
+a steel almirah, the closed bathroom door, posters, rug, cushion, a bedside alarm clock, the cat's bowl
+(static, with a kibble mound the engine shrinks) and the bag of cat food the engine tips.
 Building-local coordinates (same as `home`): floor at z = 3.10, interior x -0.5..4.3, y -2.0..3.8.
 
 Run from the project root:
@@ -15,11 +16,15 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bmesh  # noqa: E402
 import bpy  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
 import lib  # noqa: E402
 
 NAME = "room"
-lib.PALETTE.update({"blanket": "#a84b4f"})  # a warm brick-rose razai, reads against the black tee
+lib.PALETTE.update({"blanket": "#a84b4f",  # a warm brick-rose razai, reads against the black tee
+                    "kibble": "#7a4a26",   # cat food: dark roasted brown
+                    "kraft": "#c99a5b"})   # the paper sack
 
 F = 3.10       # room floor
 M = F + 0.50   # mattress top
@@ -131,7 +136,7 @@ def build_bedside():
             mat=lib.emit("amber_window", 2.0))
     # his glasses, folded: two square dark rims, a bridge, the temples folded behind
     gz = B + 0.012
-    gx, gy = 1.33, 3.37
+    gx, gy = 1.33, 3.31  # moved 6 cm toward the front to make room for the clock
     for sx in (-1, 1):
         cx = gx + sx * 0.048
         lib.tube("rim", [(cx - 0.038, gy - 0.028, gz), (cx + 0.038, gy - 0.028, gz), (cx + 0.038, gy + 0.028, gz),
@@ -144,10 +149,139 @@ def build_bedside():
     lib.tube("temple", [(gx + 0.088, gy + 0.03, gz + 0.026), (gx + 0.088, gy + 0.05, gz + 0.03),
                         (gx - 0.06, gy + 0.05, gz + 0.03)], 0.008, sides=4, mat="plastic_black")
     # phone, face down, charging
-    lib.box("phone", (0.085, 0.16, 0.02), (1.52, 3.38, B), rot=(0, 0, 18), bevel=0.008, mat="plastic_black")
-    lib.blob("phone_cam", (0.03, 0.03, 0.01), (1.53, 3.42, B + 0.02), mat="steel", segments=8, rings=4)
-    lib.tube("charger", [(1.5, 3.3, B + 0.01), (1.47, 3.25, B), (1.45, 3.24, B - 0.12), (1.43, 3.245, F + 0.15),
+    lib.box("phone", (0.085, 0.16, 0.02), (1.56, 3.35, B), rot=(0, 0, 18), bevel=0.008, mat="plastic_black")
+    lib.blob("phone_cam", (0.03, 0.03, 0.01), (1.57, 3.39, B + 0.02), mat="steel", segments=8, rings=4)
+    lib.tube("charger", [(1.54, 3.27, B + 0.01), (1.47, 3.25, B), (1.45, 3.24, B - 0.12), (1.43, 3.245, F + 0.15),
                          (1.4, 3.3, F + 0.012)], 0.008, sides=4, smooth=True, mat="cream")
+
+
+def lathe(name, profile, loc, sides=18, mat="steel"):
+    """Solid of revolution about Z from (r, z) points; origin at loc (profile z = 0)."""
+    bm = bmesh.new()
+    vs = [bm.verts.new((r, 0.0, z)) for r, z in profile]
+    es = [bm.edges.new((vs[i], vs[i + 1])) for i in range(len(vs) - 1)]
+    bmesh.ops.spin(bm, geom=vs + es, cent=(0, 0, 0), axis=(0, 0, 1), angle=math.tau, steps=sides)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return lib._mesh(name, bm, loc, (0, 0, 0), None, 0, mat, None, {})  # shortcut: lib has no lathe helper
+
+
+def set_origin(obj, p):
+    """Move a root-level, unrotated object's origin to world point p without moving the mesh."""
+    p = Vector(p)
+    obj.data.transform(Matrix.Translation(obj.location - p))
+    obj.location = p
+    return obj
+
+
+CLOCK = (1.34, 3.48, 20)  # bedside alarm clock: x, y, turn (face toward -y, a little to +x)
+
+
+def build_bedclock():
+    """Chunky retro digital alarm clock (CONTRACT 8.6): dark body on four stub legs, two red bells on top,
+    a glowing face `sign_bedclock`. Modelled facing -y under a pivot, then turned."""
+    cx, cy, rz = CLOCK
+    pivot = lib.empty("clock_pivot", (cx, cy, B), rot=(0, 0, rz))
+    w, d, leg = 0.24, 0.11, 0.016
+    h = 0.13 - leg
+    parts = [lib.box("clk_body", (w, d, h), (0, 0, leg), bevel=0.028, mat="plastic_black", parent=pivot),
+             lib.box("clk_bezel", (0.205, 0.012, 0.1), (0, -d / 2 + 0.004, leg + h / 2), anchor="center", bevel=0.01,
+                     mat="slate", parent=pivot),
+             lib.box("clk_snooze", (0.12, 0.04, 0.016), (0, 0.012, leg + h - 0.004), bevel=0.007, mat="fur_charcoal",
+                     parent=pivot)]
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            parts.append(lib.cyl("clk_leg", 0.013, leg + 0.004, (sx * 0.09, sy * 0.035, 0), sides=6, bevel=0,
+                                 mat="steel", parent=pivot))
+        # bell: a red dome on a little steel post, leaning out
+        bx = sx * 0.075
+        parts.append(lib.cyl("clk_post", 0.007, 0.03, (bx, 0.01, leg + h - 0.01), rot=(0, sx * 18, 0), sides=6,
+                             bevel=0, mat="steel", parent=pivot))
+        parts.append(lib.blob("clk_bell", (0.075, 0.075, 0.06), (bx + sx * 0.008, 0.01, leg + h + 0.016),
+                              rot=(0, sx * 18, 0), mat="cloth_red", segments=10, rings=6, parent=pivot))
+        parts.append(lib.blob("clk_bell_knob", (0.016, 0.016, 0.016), (bx + sx * 0.02, 0.01, leg + h + 0.075),
+                              mat="steel", anchor="center", segments=6, rings=4, parent=pivot))
+    parts.append(lib.box("clk_hammer", (0.018, 0.018, 0.04), (0, 0.01, leg + h), bevel=0, mat="steel",
+                         parent=pivot))
+    sign = lib.sign("bedclock", (0.18, 0.08), (0, -d / 2 - 0.002 - 0.003, leg + h / 2), mat="coral_neon",
+                    parent=pivot)
+    clock = lib.join(parts, "bedclock")
+    lib.set_parent(sign, clock.parent)
+    bpy.data.objects.remove(pivot)
+    lib.point("clock", (cx, cy, B + 0.32), "thought", "Clock", 0.9)
+    return clock
+
+
+BOWL = (1.8, -1.8)          # where dyn_bowl was, now against the south partition
+BAG_EDGE = BOWL[0] + 0.35   # the bag's west bottom edge (nearest the bowl)
+BAG_Y = -1.888              # bag centre y: its rolled top 3 mm off the partition at y -2.0
+
+
+def lump(name, loc, k, mat="kibble"):
+    return lib.blob(name, (0.034, 0.028, 0.02), loc, rot=(0, (k * 37) % 50 - 25, k * 53), mat=mat,
+                    anchor="center", segments=6, rings=4)
+
+
+def build_bowl_corner():
+    """The cat's steel bowl with a kibble mound (`bowl` > `bowl_food`), the paper sack `bag_food` against the
+    partition, a few spilled pieces. CONTRACT 8.6."""
+    bx, by = BOWL
+    bowl = lathe("bowl", [(0, 0), (0.1, 0), (0.113, 0.007), (0.135, 0.076), (0.142, 0.086), (0.138, 0.094),
+                          (0.127, 0.091), (0.108, 0.028), (0.097, 0.02), (0, 0.02)], (bx, by, F))
+    # bowl_food: a low dome heaped with lumps; origin at the centre of the bowl's inner bottom
+    food = [lib.blob("food_dome", (0.255, 0.255, 0.08), (bx, by, F + 0.07), mat="kibble", anchor="center",
+                     segments=14, rings=6)]
+    k = 0
+    for r, n, z in ((0.0, 1, 0.112), (0.05, 6, 0.106), (0.096, 10, 0.094)):
+        for i in range(n):
+            a = i * math.tau / n + r * 7
+            food.append(lump("kib", (bx + r * math.cos(a), by + r * math.sin(a), F + z), k,
+                             "terracotta" if k % 4 == 3 else "kibble"))
+            k += 1
+    bowl_food = set_origin(lib.join(food, "bowl_food"), (bx, by, F + 0.02))
+    lib.set_parent(bowl_food, bowl)
+    lib.collider_box("bowl", (0.28, 0.28, 0.06), (bx, by, F))
+    lib.point("bowl", (bx, by, F + 0.09 + 0.25), "bowl", "Bowl", 0.8)
+
+    # bag_food: kraft sack, top rolled down and open, a big fish printed on its front (+y, toward the room)
+    w, d, h = 0.34, 0.18, 0.52
+    gx = BAG_EDGE + w / 2
+    fy = BAG_Y + d / 2  # front face
+    rx, ry = w / 2 - 0.012, d / 2 - 0.012
+    ring = [(gx - rx, BAG_Y - ry, 0), (gx + rx, BAG_Y - ry, 0), (gx + rx, BAG_Y + ry, 0), (gx - rx, BAG_Y + ry, 0),
+            (gx - rx, BAG_Y - ry, 0)]
+    bag = [lib.box("bag_body", (w, d, h - 0.03), (gx, BAG_Y, F), bevel=0.03, mat="kraft"),
+           # the top rolled down: a fat paper ring with the open, dark mouth inside it
+           lib.tube("bag_roll", ring, 0.03, loc=(0, 0, F + h - 0.03), sides=8, mat="kraft"),
+           lib.tube("bag_roll_band", ring, 0.02, loc=(0, 0, F + h - 0.075), sides=6, mat="tarp_blue"),
+           lib.box("bag_mouth", (w - 0.05, d - 0.05, 0.01), (gx, BAG_Y, F + h - 0.03), bevel=0, mat="plastic_black"),
+           lib.box("bag_base", (w + 0.006, d + 0.006, 0.03), (gx, BAG_Y, F), bevel=0.01, mat="tarp_blue")]
+    for k, (x, y) in enumerate(((-0.08, -0.02), (-0.03, 0.02), (0.03, -0.015), (0.08, 0.02))):  # kibble peeking out
+        bag.append(lump("bag_kib", (gx + x, BAG_Y + y, F + h - 0.016), k + 7))
+    # printed fish, low on the front, nose toward the bowl
+    fish = [(-0.07, 0.0), (-0.04, 0.035), (0.01, 0.042), (0.05, 0.022), (0.075, 0.045), (0.08, -0.045),
+            (0.05, -0.022), (0.01, -0.042), (-0.04, -0.035)]
+    bag.append(lib.extrude("bag_fish", fish, 0.012, (gx, fy + 0.002, F + 0.13), plane="xz", bevel=0,
+                           mat="fur_ginger"))
+    bag.append(lib.blob("bag_fish_eye", (0.016, 0.01, 0.016), (gx - 0.042, fy + 0.009, F + 0.14), mat="plastic_black",
+                        anchor="center", segments=6, rings=4))
+    for t in range(3):  # three paw-print toes and a pad, top left of the front
+        bag.append(lib.blob("bag_paw", (0.014, 0.008, 0.016), (gx + 0.095 + (t - 1) * 0.02, fy + 0.002,
+                                                                F + 0.235 + (0.008 if t == 1 else 0)),
+                            mat="tarp_blue", anchor="center", segments=6, rings=4))
+    bag.append(lib.blob("bag_paw", (0.03, 0.008, 0.024), (gx + 0.095, fy + 0.002, F + 0.21), mat="tarp_blue",
+                        anchor="center", segments=6, rings=4))
+    bag_obj = set_origin(lib.join(bag, "bag_food"), (BAG_EDGE, BAG_Y, F))
+    # sign_bag rides on the bag (it tips with it); faces +y, 2 mm proud of the front
+    sign = lib.sign("bag", (0.2, 0.14), (gx - 0.04, fy + 0.003, F + 0.33), rot=(0, 0, 180), mat="cream")
+    lib.set_parent(sign, bag_obj)
+    lib.collider_box("bag", (w, d, h), (gx, BAG_Y, F))
+
+    # spilled kibble on the floor between the bag and the bowl (joins room_static)
+    for k, (x, y) in enumerate(((bx + 0.17, by + 0.12), (bx + 0.24, by + 0.2), (bx + 0.12, by + 0.24),
+                                (bx - 0.06, by + 0.22), (bx + 0.3, by + 0.14))):
+        lump("kib_spill", (x, y, F + 0.012), k + 3)
+    return bowl, bag_obj
 
 
 def build_window():
@@ -295,13 +429,6 @@ def build_dyn():
                                anchor="center", segments=6, rings=4)]
                      + [lib.cyl("snake_band", 0.02, 0.012, p, rot=(90, 0, 60), sides=8, bevel=0, mat="auto_yellow",
                                 anchor="center") for p in ((3.74, 3.1, z), (3.65, 3.105, z))], "snake"), 0.12)
-    # cat's bowl by the door, with kibble
-    bowl = [lib.cyl("bowl_body", 0.085, 0.06, (1.8, -1.68, F), radius_top=0.11, sides=14, bevel=0.012, mat="steel")]
-    for k in range(6):
-        a = k * math.tau / 6
-        bowl.append(lib.blob("kibble", (0.035, 0.035, 0.022), (1.8 + 0.045 * math.cos(a), -1.68 + 0.045 * math.sin(a),
-                                                               F + 0.045), mat="fur_ginger", segments=6, rings=4))
-    lib.dyn(lib.join(bowl, "bowl"), 0.3)
 
     # desk chair: five-star base, gas lift, seat, back, arms. Heavy.
     px, py = 2.95, 2.55
@@ -383,12 +510,17 @@ def build_furniture():
     for y, r in ((-0.03, 0.24), (-0.12, 0.2)):
         ring = [(r * math.cos(t), y, r * math.sin(t)) for t in (i * math.tau / 16 for i in range(17))]
         head.append(lib.tube("fan_guard", ring, 0.009, sides=4, smooth=True, mat="steel", parent=pivot))
+    # the blades are their own node so the engine can spin them: origin on the axis, which is its local Y
+    blades = []
     for a in (0, 120, 240):
         ra = math.radians(a)
-        head.append(lib.blob("fan_blade", (0.13, 0.02, 0.2), (0.11 * math.sin(ra), -0.07, 0.11 * math.cos(ra)),
-                             rot=(0, a, 0), mat="wall_sky", anchor="center", parent=pivot))
+        blades.append(lib.blob("fan_blade", (0.13, 0.02, 0.2), (0.11 * math.sin(ra), -0.07, 0.11 * math.cos(ra)),
+                               rot=(0, a, 0), mat="wall_sky", anchor="center", parent=pivot))
+    blades = lib.join(blades, "fan_blades", parent=pivot)
     lib.join(head, "fan_head")
+    lib.set_parent(blades, pivot.parent)
     bpy.data.objects.remove(pivot)
+    lib.point("fan", (3.62, -1.22, F + 0.4), "fan", "Fan", 0.9)
     lib.blob("cushion_button", (0.05, 0.05, 0.03), (1.3, 0.45, F + 0.17), mat="lavender", segments=8, rings=5)
 
 
@@ -415,6 +547,8 @@ def main():
     build_bed()
     human = build_human()
     build_bedside()
+    build_bedclock()
+    build_bowl_corner()
     build_window()
     build_desk()
     build_keyboard()
@@ -422,7 +556,7 @@ def main():
     build_furniture()
 
     # everything static and untagged becomes one node (one primitive per material)
-    keep = ("keyboard", "human")
+    keep = ("keyboard", "human", "bedclock", "bowl", "bag_food", "fan_blades")
     static = [o for o in root.children if o.type == "MESH" and not o.name.startswith(lib.PREFIXES)
               and o.name not in keep]
     lib.join(static, "room_static")
@@ -455,6 +589,13 @@ def main():
     lib.render_preview(prefix + "_bed", views=("iso",), focus=((0.35, 2.85, M + 0.2), 0.85))
     lib.render_preview(prefix + "_head", views=("iso",), focus=((0.05, 3.3, M + 0.25), 0.3))
     lib.render_preview(prefix + "_desk", views=("iso",), focus=((2.95, 3.35, T + 0.25), 0.7))
+    lib.render_preview(prefix + "_bedside", views=("iso", "front"), focus=((1.42, 3.45, B + 0.1), 0.38))
+    lib.render_preview(prefix + "_bowl", views=("iso",), focus=((2.05, -1.8, F + 0.2), 0.45))
+    for o in stage.children:  # the stand-in north wall would hide the bag's printed front
+        o.hide_render = o.name != "st_floor"
+    lib.render_preview(prefix + "_bowlback", views=("back", "top"), focus=((2.05, -1.8, F + 0.2), 0.45))
+    for o in stage.children:
+        o.hide_render = False
     lib.export_glb(f"public/models/{NAME}.glb", objects=[root])
     lib.save_blend(f"tools/blender/out/{NAME}.blend")
 

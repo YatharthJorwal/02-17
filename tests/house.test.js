@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { Vector3 } from 'three';
 import { DESK_TOP, FLOOR_TOP, REST, addHouse, angleDeg, createPlanetWorld, settle, spawnWalker, step, walkTo } from './helpers.js';
 
 async function setup(entrance = 'steps') {

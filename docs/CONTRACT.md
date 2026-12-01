@@ -2,11 +2,11 @@
 
 The shared agreement between everyone who builds a model or a module. If two parts must agree on something, it is written here once. Change this file first, then the code.
 
-Status: **draft 3, test version.** Checked against the research on 2026-12-01. `cat`, `room` and `home` are built to it, and the engine core (`src/core`, `src/world`, `src/cat`, `src/camera`, `src/render`) runs them. Where the code and section 5 differ in a detail, the code is right: fix this file.
+Status: **draft 4 (second pass, 2026-12-01).** Section 8 holds what the second pass adds; where it differs from sections 1 to 7, section 8 wins. Draft 3 notes: Checked against the research on 2026-12-01. `cat`, `room` and `home` are built to it, and the engine core (`src/core`, `src/world`, `src/cat`, `src/camera`, `src/render`) runs them. Where the code and section 5 differ in a detail, the code is right: fix this file.
 
 ## 1. World and scale
 
-- 1 unit = 1 metre. The planet is a sphere of radius **R = 40** centred on the world origin.
+- 1 unit = 1 metre. The planet is a sphere of radius **R = 34** centred on the world origin (40 until the second pass; the owner asked for a smaller planet). `PLANET_RADIUS` in `src/content/layout.js` is the only place the number lives.
 - "Up" at a point is the direction away from the planet centre, except inside a building's gravity zone, where up is that building's own up. `src/world/gravity.js` owns this.
 - Rapier world gravity is zero. The walker and every dynamic body are pulled along `-up` at their own position.
 - Sizes: cat about 0.45 long and 0.28 at the shoulder (collider: ball, radius 0.16). Human 1.75 tall. Door 0.9 × 2.1. Wall 0.2 thick. Storey 3.0 floor to floor.
@@ -255,3 +255,134 @@ Guidance from the research, for whoever builds each part (the reasons are in `do
 - The title is an HTML overlay, not 3D type.
 - State lives in memory only; nothing is saved to the browser.
 - No phone layout or touch controls.
+
+## 8. Second pass (draft 4)
+
+The owner played the test version and asked for: fading walls, more to do in the room, a smaller and fuller planet with unique buildings, traffic, people, two parks, a weekly market, and HUD buttons (`DECISIONS.md` 43 onward).
+
+### 8.1 The planet is small: nothing big is flat
+
+R = 34. The ground drops 0.24 m at 4 m from an asset's origin, 0.53 m at 6 m and 1.5 m at 10 m. So:
+
+- No asset is wider than 9 m. A park or a market is **many small assets placed one by one** on the sphere by `layout.js`, never one big slab. Their ground (grass, paths, paving) is drawn by the ground shader from `PATCHES` in `layout.js`.
+- Every asset that stands on the ground carries its own skirt or legs down to local z = −0.6 (Blender) at least, −1.0 for anything over 5 m wide, so nothing floats where the ground falls away.
+- Small things (under 2.5 m) only need to sink 0.1 m into the ground.
+
+### 8.2 Repainting and renaming a placement
+
+A layout entry may carry `paint: { <material name>: "#rrggbb", ... }` and `signs: { <sign id>: <spec as in signs.js> }`. `render.adopt(root, parts, { paint, signs })` then gives that one placement its own colours and its own painted boards. This is how one model becomes many unique buildings, cars and people.
+
+So that this works, a model keeps each **role** on its own palette key and says in its progress file which key is which: the main wall, the painted band at the bottom, the trim, the door or shutter. A model may add role keys with `lib.PALETTE.update(...)`: `paint_wall`, `paint_band`, `paint_trim`, `paint_door`, `paint_body` (a vehicle), `paint_cloth` (a tarpaulin or awning), `p_skin`, `p_hair`, `p_top`, `p_bottom`, `p_shoe`, `p_accent` (a person). These do not count toward the six extra colours.
+
+### 8.3 Interaction kinds
+
+What a point does is decided by `DETAILS[id].kind` in `src/content/details.js`; the `kind` in the GLB is only the fallback. Kinds: `card`, `thought`, `look`, `lift`, `bowl`, `fan`, `lamp`, `bell`, `person`. `DETAILS[id].radius` overrides the reach modelled into the point.
+
+A `sign_` plane may be a child of a `dyn_` prop (a knockable arrow board): the engine paints it and it moves with the prop.
+
+### 8.4 Vehicles (`car_a`, `car_b`, `car_c`, `auto_run`)
+
+Front faces Blender −Y. Origin on the ground under the middle of the vehicle. Our own designs: no real make, badge or grille is copied.
+
+- `body`: everything that does not turn, joined. Its main colour is `paint_body`.
+- `wheel_fl`, `wheel_fr`, `wheel_bl`, `wheel_br` (an auto has `wheel_f`, `wheel_bl`, `wheel_br`): separate nodes, origin at the wheel centre, axle along X. The engine spins them about X. A wheel is a chunky cylinder with a hub cap that is visibly not round-symmetric (so the spin reads).
+- `glow_head` (warm white), `glow_tail` (red): emissive meshes. `light_head`: one light mark 2.2 m ahead of the front bumper, 0.5 m up, radius 4, colour `#ffe9b0`, intensity 1.
+- `col_body` (the lower body) and `col_roof` (the cabin): boxes. The cat can jump on the bonnet and the roof.
+- No `pt_`, no `dyn_`, no zones. Under 9,000 triangles.
+
+Parked two-wheelers (`scooter`, `bike`, `cycle`) are single `dyn_` props (mass 30, 60 and 12 kg) with `col_` children, so the cat can knock a cycle over.
+
+### 8.5 Person (`person`)
+
+One puppet for everybody; the engine repaints it, hides or shows its optional parts and animates it at 12 poses a second, like the cat. Faces Blender −Y, standing straight with the arms hanging, origin on the ground between the feet, 1.70 m tall, chunky clay proportions (big head, about 1/5 of the height; short thick limbs; mitten hands).
+
+```
+person_root
+└─ hips                 pivot at the pelvis centre
+   ├─ torso             pivot at the waist
+   │  ├─ head           pivot at the base of the neck
+   │  │  ├─ eye_l, eye_r        (blink: the engine scales them)
+   │  │  ├─ hair_short, hair_long, hair_bun, hair_bald_ring     optional, pick one
+   │  │  ├─ cap, turban, headscarf                              optional
+   │  │  ├─ moustache, beard, glasses, bindi                    optional
+   │  ├─ arm_l          pivot at the shoulder
+   │  │  └─ fore_l      pivot at the elbow (the hand is part of it)
+   │  │     ├─ sleeve_l             optional: a long sleeve over the forearm
+   │  │     └─ item_bag             optional: a cloth shopping bag hanging from the hand
+   │  ├─ arm_r
+   │  │  └─ fore_r
+   │  │     ├─ sleeve_r             optional
+   │  │     ├─ item_glass           optional: a small glass of chai held in the hand
+   │  │     └─ item_phone           optional
+   │  ├─ dupatta, apron, shawl      optional
+   ├─ skirt             optional: the lower half of a kurta, a saree or a lungi, covering the thighs
+   ├─ leg_l             pivot at the hip
+   │  └─ shin_l         pivot at the knee (the foot is part of it)
+   ├─ leg_r
+   │  └─ shin_r
+```
+
+Every optional part is in the file and visible; the engine hides the ones a person does not wear. Colours: `p_skin`, `p_hair`, `p_top` (torso, upper arms, sleeves), `p_bottom` (legs, skirt), `p_shoe`, `p_accent` (dupatta, apron, shawl, cap, turban, headscarf, bag). Bare forearms and hands are `p_skin`. No colliders, points or lights. Under 6,000 triangles.
+
+### 8.6 The room, added
+
+- `bedclock`: a chunky retro digital alarm clock on the bedside table, about 0.24 wide × 0.13 high × 0.11 deep (bigger than life so it reads), turned to face the room. Its face is `sign_bedclock` (0.18 × 0.08). `pt_clock` just above it: `kind: "thought"`, label "Clock", radius 0.9.
+- The cat's bowl is no longer knockable. `bowl` (static, steel, 0.28 across, 0.09 high) where `dyn_bowl` was, with its own child node `bowl_food`: a mound of kibble filling the bowl, origin at the centre of the bowl's bottom, so the engine can scale it down to nothing as the cat eats. `col_bowl`: a low box.
+- `bag_food`: a standing paper sack of cat food, about 0.34 wide × 0.52 tall × 0.18 deep, 0.35 m from the bowl, against the wall. Its **origin is on the floor at the middle of the bottom edge nearest the bowl**, so the engine can tip it toward the bowl. A printed fish or paw shape on the front, the top rolled down and open. `sign_bag` (0.2 × 0.14) on its front. `col_bag`: a box, not a child of the bag.
+- `pt_bowl` 0.25 m above the bowl: `kind: "bowl"`, label "Bowl", radius 0.8.
+
+### 8.7 New assets
+
+All follow sections 2 and 3 and 8.1. Names are fixed; details are in each task's brief (`docs/progress/_wave2.md`).
+
+| Task | Assets |
+|---|---|
+| `room2` | `room` rebuilt with 8.6 |
+| `person` | `person` |
+| `cars` | `car_a` (small hatchback), `car_b` (old boxy sedan), `car_c` (three-wheeled goods tempo) |
+| `wheels` | `scooter`, `bike`, `cycle`, `auto_run` (the auto with a driver, wheels as nodes) |
+| `fillers2` | `filler_f` (sweet shop with a flat above), `filler_g` (single-storey clinic with a verandah), `filler_h` (old haveli-style house) |
+| `landmarks` | `mandir`, `water_tower`, `kiosk_paan`, `kiosk_milk` |
+| `park_play` | `bench`, `swing`, `slide`, `seesaw`, `roundabout`, `bin_penguin`, `park_lamp`, `football` |
+| `park_green` | `fountain`, `park_gate`, `fence`, `chhatri`, `tree_a`, `tree_b`, `bush`, `flowerbed` |
+| `bazaar_stalls` | `stall_a`, `stall_b`, `stall_c`, `stall_d` |
+| `bazaar_props` | `thela_a`, `thela_b`, `sacks`, `light_string`, `basket`, `mandi_gate`, `arrow_sign`, `barricade` |
+
+### 8.8 Engine, added
+
+```
+app.traffic   src/life/traffic.js   createTraffic(app, TRAFFIC) -> { vehicles[], fixedUpdate(dt), update(dt), reset() }
+app.people    src/life/people.js    createPeople(app, PEOPLE)   -> { list[], fixedUpdate(dt), update(dt), reset(), nearest(world, maxDist) }
+app.bowl      src/game/bowl.js      the food bowl
+```
+
+- `src/content/traffic.js` (`TRAFFIC`: lanes and the fleet) and `src/content/people.js` (`PEOPLE`: who stands or walks where, how they look, what they say) are content. Their first drafts are written with the modules; the lead places and edits them.
+- Update order: fixed step `input.sample → cat.fixedUpdate → flow.fixedUpdate → traffic.fixedUpdate → people.fixedUpdate → physics.step`; frame `… cat.update → traffic.update → people.update → buildings.update → …`.
+- What the modules may use: `app.assets.has(name)`, `app.assets.instantiate(name) -> { root, parts }`, `app.render.adopt(root, parts, { paint, signs })`, `app.physics.addMover(node, colliderNodes)` (a body that follows the node), `app.scene`, `app.cat.walker.position / up / velocity`, `app.cat.mode`, `app.time`, `app.events`, `app.audio?.play(name)` (added in this pass: `horn`, `bell`, `crunch`, `pour`, `buzz`, `fan`; an unknown name is silent), `app.ui.speech(id, { text, anchor, seconds })` (a small speech bubble over a person; `anchor` is a function returning a world point; a new call with the same id replaces the old one), `PLANET_RADIUS` and `ROADS` from `layout.js`, and everything in `src/world/frame.js`.
+- A module must run when its models are missing: use a plain box or capsule with a toon material (`toonMaterial` from `src/render/toon.js`) in their place.
+- Events added: `cat:meow` (the cat meowed; people may react), `person:react ({ id, kind })`, `traffic:honk ({ id })`.
+
+### 8.9 As built (end of the second pass)
+
+**Street section.** `ROADS.main` is 7.6 m wide, `ROADS.cross` 4 m. From the middle of the main street: traffic lane 1.4 m, parked things 3.4 m, kerb 3.8 m, lamps and boards 4.2 m, where people walk 4.9 m (`WALK` in `people.js`, 8.26 degrees of latitude), first doorsteps 5.4 m. Row buildings have their origin at 9.0 m (`north(lon)`, `south(lon)`), his building at 10.4 m, the tapri at 7.6 m. `M` = degrees per metre = 1.685.
+
+**Layout helpers** (`src/content/layout.js`): `frame(lat, lon, heading)` is a flat sheet of paper laid on the ball; `put(frame, x, z, heading)` gives the `{ lat, lon, heading }` of a point on it (x to the right as you look at the frame's front, heading h faces `(sin h, cos h)`); `ring(frame, r, deg, turnBy)`. Exported frames: `GARDEN` (lat -48, lon 0, radius 13), `PLAYGROUND` (lat 45, lon 180, radius 12), `MARKET` (over the north pole; +z runs to lon 90). `building(id, kind, where, wall, boards, paint)` makes one row building; `BOARDS` says which sign nodes each building model has.
+
+**Ground patches.** `PATCHES = { discs, paths }`: at most 10 discs `{ at: [lat, lon], radius, kind: 'grass' | 'sand' | 'paving', ring: [radius, width] }` and 12 paths `{ from, to, width, kind: 'path' | 'paving' }`. `render/ground.js` hands them to the ground shader, which draws them under the roads. The limits are `MAX_DISCS` and `MAX_PATHS` in `render/toon.js`.
+
+**Sign helpers** (`src/content/signs.js`): `board(top, bottom, bg, color, color2)`, `plate(text)`, `note(lines, bg, color)`. `SIGNS` holds only signs that are the same on every copy of a model; every building's boards come from its layout entry.
+
+**One mesh per node.** `core/assets.js mergeColours` joins a node's per-material primitives into one mesh named `<node>_all` with an `aSlot` attribute; the materials ride on `geometry.userData.palette`. `render.adopt` gives such a mesh `paletteFor(...)` (`render/toon.js`, at most `MAX_SLOTS` = 32 colours). Transparent meshes and `col_`, `zone_`, `sign_` nodes are left alone. Code that looks for a mesh by material must look at the palette.
+
+**Culling.** `planet.cull(camera, movers)` runs every frame and hides placement roots, vehicles and people that are behind the planet.
+
+**Fading walls.** `buildings.fadeTime` is the seconds a wall or roof takes to be rubbed out: 0.35 in play, 1.3 for the dive from the title, 0.9 on the way back. `buildings.roomAt` tests true containment before its 0.5 m margin, so a point beside a partition belongs to the right room.
+
+**Props.** `physics.addDynamic` bodies sleep from the first step until something touches them, and again after `physics.reset()`. A woken prop is put back to sleep once it has stayed within 12 mm and about 3 degrees for 30 steps.
+
+**The room.** `fan_blades` (origin on the fan's axis, which is the node's local Z) and `pt_fan` (`kind: "fan"`); `src/game/fan.js` spins the blades and `src/game/bowl.js` runs the bowl. Both are reset by Start over.
+
+**Vehicles and people** as built are described in `docs/progress/traffic.md` and `docs/progress/people.md`; lanes are at -1.4 m (eastbound) and +1.4 m (westbound) in `src/content/traffic.js`.
+
+**Model notes.** An asset whose own name starts with a reserved prefix is fine (`light_string`): `parseParts` does not read the root node's prefix. `mandi_gate` has `sign_mandi`, `barricade` has `sign_barricade`, `arrow_sign` has `sign_arrow` under `dyn_arrow_sign`, each stall has `sign_stall_<x>` and the role colour `paint_cloth`.
+

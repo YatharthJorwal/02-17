@@ -1,6 +1,7 @@
 // One camera rig. Each mode computes a wanted pose every frame and the camera eases towards it.
 // On top of that sits one override pose with a blend amount: every cinematic is
 // "set the pose, tween the amount" (flyTo, then release).
+import { PLANET_RADIUS } from '../content/layout.js';
 import { MathUtils, Vector3 } from 'three';
 import { ease } from '../core/tween.js';
 import { tangentBasis } from '../world/frame.js';
@@ -98,7 +99,7 @@ export function createRig(app) {
 
   function wantTitle(dt) {
     titleAngle += dt * 0.05;
-    want.position.set(Math.sin(titleAngle) * 0.94, 0.34, Math.cos(titleAngle) * 0.94).multiplyScalar(150);
+    want.position.set(Math.sin(titleAngle) * 0.94, 0.34, Math.cos(titleAngle) * 0.94).multiplyScalar(PLANET_RADIUS * 3.75); // the planet fills the same part of the screen whatever its size
     want.target.set(0, 0, 0);
     want.up.set(0, 1, 0);
     want.fov = 40;
