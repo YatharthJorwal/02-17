@@ -1,0 +1,8 @@
+node_modules
+dist
+docs/refs
+tools/blender/out
+*.blend1
+__pycache__
+*.pyc
+.claude/settings.local.json

@@ -1,0 +1,315 @@
+{
+  "_meta": {
+    "purpose": "Exact public content from yatharthwebs.site to scatter around the 02:17 world as interactive details.",
+    "fetchedOn": "2026-12-01",
+    "sources": [
+      "https://yatharthwebs.site/",
+      "https://yatharthwebs.site/about.html",
+      "https://yatharthwebs.site/projects.html",
+      "https://yatharthwebs.site/terminal.html",
+      "https://yatharthwebs.site/assets/projects.js"
+    ],
+    "method": "curl for HTML/JS/JSON; the four featured sites were also opened in a browser and described from screenshots.",
+    "omitted": "Phone number and every WhatsApp link were left out on purpose (RULES.md rule 4). Where the site offers WhatsApp, use the email instead.",
+    "unverified": [
+      "Colours marked 'approx' were sampled from JPEG screenshots or judged by eye, not read from source.",
+      "Only the home page of each featured site was read; DKCC /work and /about and Detent sub-pages other than /configure were not."
+    ]
+  },
+
+  "owner": {
+    "name": "Yatharth Jorwal",
+    "brand": "Yatharth Webs",
+    "city": "Delhi",
+    "region": "Delhi NCR",
+    "oneLine": "I run Yatharth Webs: simple, fast websites that get local shops found on Google.",
+    "tagline": "Your shop's story, made real online.",
+    "about": [
+      "Hi, I'm Yatharth. I build simple, fast websites for local shops in Delhi NCR — the kind of site that gets you found on Google, without the agency price tag or the six-week timeline.",
+      "Most of my clients are shop owners who already do well on word-of-mouth and Instagram, but are invisible the moment someone searches Google for what they sell. I build the website that fixes that — nothing more complicated than it needs to be, built and shipped by one person (me), so there's no account manager or hand-off between departments.",
+      "You talk to the person actually building your site."
+    ],
+    "facts": {
+      "turnaround": "5 days from first chat to live",
+      "pricingFrom": "₹1,500",
+      "sitesLive": 18,
+      "builtBy": "One person",
+      "footer": "Yatharth Webs © 2026 — websites for local shops",
+      "homeDeskLine": "Everything on the desk is a project"
+    }
+  },
+
+  "socials": [
+    { "id": "email", "label": "Email", "handle": "websyatharth@gmail.com", "url": "mailto:websyatharth@gmail.com" },
+    { "id": "instagram", "label": "Instagram", "handle": "@yatharthwebs", "url": "https://instagram.com/yatharthwebs" },
+    { "id": "x", "label": "X", "handle": "@yatharth404", "url": "https://x.com/yatharth404" },
+    { "id": "github", "label": "GitHub", "handle": "YatharthJorwal", "url": "https://github.com/YatharthJorwal" }
+  ],
+
+  "projectsNote": "All 18 projects, in the order /projects.html shows them (client, then mockup, then own). The page builds its cards from assets/projects.js with href = url, so 'url' is the real href. 'category' maps the site's cat: shop->client, mockup->mockup, own->own. 'palette' is the three-colour tint [dark, mid, accent] the site gives each card. Every url answered HTTP 200 on the fetch date. 'redirectsTo' is set where the href lands somewhere else.",
+  "categoryLabels": {
+    "client": { "label": "Live client sites", "blurb": "Real businesses, live and taking orders or enquiries." },
+    "mockup": { "label": "Mockup templates", "blurb": "Sample builds made to show what’s possible — not paid client work." },
+    "own": { "label": "My own build", "blurb": "Products I’m building for myself." }
+  },
+  "projects": [
+    { "id": "ideserve", "siteId": "ideserve", "name": "iDeserve Nutrition", "category": "client", "tag": "E-commerce", "glyph": "iD", "palette": ["#0d0d0b", "#2b2818", "#e3c04d"],
+      "blurb": "Performance nutrition store with goal-based product discovery, secure Razorpay checkout, customer accounts, a BMI calculator and an AI product concierge.",
+      "url": "https://www.ideservenutrition.com/" },
+    { "id": "ginniplus", "siteId": "ginniplus", "name": "Ginni Plus", "category": "client", "tag": "Hardware retailer", "glyph": "G", "palette": ["#1c1206", "#3d2a12", "#d4af37"],
+      "blurb": "Door handle and hardware dealer in Chawri Bazar, Delhi — full product catalogue across handles, knobs and fittings, showroom details and WhatsApp-first customer support.",
+      "url": "https://www.ginniplus.com/" },
+    { "id": "trishla", "siteId": "trishla", "name": "Trishla Gold", "category": "client", "tag": "Jewellery e-commerce", "glyph": "T", "palette": ["#1a1408", "#4a3a12", "#e8c766"],
+      "blurb": "Fine gold jewellery store for a Hyderabad showroom — full catalogue with category browsing, product pages, a working bag/checkout flow with UPI, card and COD, and store/contact details.",
+      "url": "https://trishlagolddiamonds.netlify.app/" },
+    { "id": "isha", "siteId": "isha", "name": "Isha Fashions", "category": "client", "tag": "Leather manufacturer", "glyph": "I", "palette": ["#f5efee", "#d9bfc4", "#5a2a4a"],
+      "blurb": "B2B site for a leather outerwear and accessories maker — product ranges, a sketch-to-shipment process, MOQ and lead-time table, and a quote enquiry form for fashion brands.",
+      "url": "https://ishafashion.netlify.app/" },
+    { "id": "dkcc", "siteId": "dkcc", "name": "DKCC Pvt. Ltd.", "category": "client", "tag": "Construction contractor", "glyph": "DK", "palette": ["#0d0c0b", "#2a241c", "#c9a36a"],
+      "blurb": "Turnkey construction contractor serving Delhi NCR since 1996 — a scroll-to-walk-through portfolio of structural work, façades, renovations and luxury interiors, with a contact flow for new projects.",
+      "url": "https://dkcc-pvt-ltd.netlify.app/" },
+    { "id": "insteadco", "siteId": "insteadco", "name": "Instead Co", "category": "client", "tag": "Marketing agency", "glyph": "IC", "palette": ["#f2f2ee", "#b3b59a", "#2e6b1f"],
+      "blurb": "High-intent lead generation agency for SaaS, D2C and local brands — services, industries served, marketing reports and a free-consultation booking flow.",
+      "url": "https://www.insteadco.xyz/" },
+
+    { "id": "manzil", "siteId": "manzil", "name": "Manzil Tours & Travels", "category": "mockup", "tag": "Travel & chauffeur", "glyph": "M", "palette": ["#10275a", "#1e4aa8", "#ffd23f"],
+      "blurb": "Chauffeur-driven SUV bookings for Delhi NCR — fleet, routes and pricing laid out for a quick WhatsApp booking.",
+      "url": "https://yatharthjorwal.github.io/Mockup-manziltours/", "redirectsTo": "https://yatharthwebs.site/Mockup-manziltours/" },
+    { "id": "bhatti", "siteId": "bhatti", "name": "Bhatti Pizza Co.", "category": "mockup", "tag": "Restaurant", "glyph": "B", "palette": ["#7a1410", "#d9381e", "#ffd166"],
+      "blurb": "Wood-fired pizza menu and ordering for a Hauz Khas spot, built to get people from \"hungry\" to \"ordered\" fast.",
+      "url": "https://yatharthjorwal.github.io/Mockup-bhatti.co/", "redirectsTo": "https://yatharthwebs.site/Mockup-bhatti.co/" },
+    { "id": "kaagaz", "siteId": "kaagaz", "name": "Kaagaz Studio", "category": "mockup", "tag": "Retail", "glyph": "K", "palette": ["#f2e7d5", "#d8b48f", "#6b2f16"],
+      "blurb": "Handmade stationery shop with a full product catalogue, store hours and location for walk-ins and WhatsApp orders.",
+      "url": "https://yatharthjorwal.github.io/Mockup-kaagazstudio/", "redirectsTo": "https://yatharthwebs.site/Mockup-kaagazstudio/" },
+    { "id": "auren-frame", "siteId": "aurenframe", "name": "Auren Frame", "category": "mockup", "tag": "Eyewear", "glyph": "A", "palette": ["#0e0e10", "#2a2a30", "#c9a45c"],
+      "blurb": "Matte spectacles brand site for a single hero frame, Median I — a part-by-part product walkthrough and five colourways, laid out to show off specs.",
+      "url": "https://yatharthwebs.site/Mockup-aurenframe/" },
+    { "id": "vedicratna", "siteId": "vedicratna", "name": "Vedic Ratna", "category": "mockup", "tag": "Gemstones", "glyph": "V", "palette": ["#f7f2e8", "#e4d6b8", "#7a2e3a"],
+      "blurb": "Certified natural gemstone store with astrologer-matched picks: a nine-planet collection with a drag-to-turn stone, lab reports with every stone and a free consultation flow.",
+      "url": "https://yatharthwebs.site/Mockup-vedicratna/" },
+    { "id": "techfinds", "siteId": "techfinds", "name": "Tech Finds", "category": "mockup", "tag": "Tech customisation", "glyph": "TF", "palette": ["#0f1220", "#262b4a", "#e0b45a"],
+      "blurb": "Customisation-first prototype for phone cases, laptop skins, keyboards and mice — a live 2D studio with sample pricing, a guided setup strategist and a one-theme-across-your-setup preview. Idea and design vision by me.",
+      "url": "https://tech-findss.netlify.app/" },
+
+    { "id": "echo", "siteId": "echo", "name": "EchoBridge", "category": "own", "tag": "Not a shop demo — this one’s mine", "glyph": "E", "palette": ["#1a1040", "#4b2fa8", "#5eead4"],
+      "blurb": "An AI-powered digital wellness concept: echo-chamber detection, perspective balancing and a companion biometric ring. Built solo, with a working landing page and a demo sign-up and pricing flow.",
+      "url": "https://echo-bridge.in/" },
+    { "id": "terminal", "siteId": "terminal", "name": "Yatharth Webs Terminal", "category": "own", "tag": "Me, but in a terminal", "glyph": ">_", "palette": ["#0a1626", "#12395a", "#22d3c5"],
+      "blurb": "Me, as a terminal :) Type help, spin the commit roulette, play snake, or try sudo hire yatharth.",
+      "url": "https://yatharthwebs.site/terminal.html" },
+    { "id": "detent", "siteId": "detent", "name": "Detent", "category": "own", "tag": "3D keyboard configurator", "glyph": "D", "palette": ["#15171a", "#2f343b", "#f0a03c"],
+      "blurb": "Made-to-order mechanical keyboards: build a board layer by layer — case, plate, switches, keycaps — and see it in 3D before you order. Six concept colourways, live pricing and a quote flow.",
+      "url": "https://detent-keys.netlify.app/" },
+    { "id": "pagani-imola", "siteId": "pagani", "name": "Pagani Imola", "category": "own", "tag": "Scroll-driven 3D film", "glyph": "P", "palette": ["#070b1c", "#16265a", "#8fb4ff"],
+      "blurb": "A scroll-driven 3D showcase of the Pagani Imola — scroll to circle the car, click any part for detail on aerodynamics, finish, powertrain and materials. A study in cinematic web storytelling.",
+      "url": "https://pagani-imola.netlify.app/" },
+    { "id": "nitida", "siteId": "nitida", "name": "Nitida", "category": "own", "tag": "Scroll-driven 3D product film", "glyph": "N", "palette": ["#050607", "#1b2a28", "#e4efec"],
+      "blurb": "A seven-chapter scroll-driven 3D film for Nitidus I, a concept electric toothbrush — macro bristles, an X-ray of the cell and motor, an exploded parts view and four finishes to choose from.",
+      "url": "https://nitidatech.netlify.app/" },
+    { "id": "tigerking", "siteId": "tigerking", "name": "The Tiger King", "category": "own", "tag": "Illustrated scroll story", "glyph": "TK", "palette": ["#2a0f0a", "#7a2e14", "#f0b84a"],
+      "blurb": "A scroll-driven illustrated retelling of Kalki’s short story in a Rajasthani miniature-inspired style, with a literary analysis alongside.",
+      "url": "https://yatharthwebs.site/The-Tiger-King/" }
+  ],
+
+  "featured": [
+    {
+      "id": "pagani-imola",
+      "url": "https://pagani-imola.netlify.app/",
+      "pageTitle": "Pagani Imola | a scroll-driven film by Yatharth",
+      "what": "A scroll-driven 3D film in ten verses (a poem titled \"Freehand\", one stanza per camera beat, first beat labelled \"I Overture\"), then a dark studio where the car turns on a turntable and ten parts can be clicked: Paint, Carbon fibre, Glass, Cabin, Engine, Wheels, Brakes, Aero, Lights, Badge.",
+      "carColours": {
+        "body": "Muted slate blue with a violet cast, semi-matte metallic. Approx #3c3d50 in shade and about #6a6f9c where the low sun hits it; in the dark studio it reads midnight navy (approx #383d51 highlights, #201a2a shadows). The site's own copy names the paint \"Acquarello Light\" (Italian for watercolour).",
+        "carbon": "Bare carbon-fibre twill, near black (#1f1f1f): front splitter, sills, rear diffuser with fins, roof scoop, rear wing and central fin.",
+        "wheels": "Silver multi-spoke alloys, black tyres.",
+        "callipers": "Bright blue (#0722a1 in the model).",
+        "tailLamps": "Three round smoked-red lamps a side, glowing coral red (glass #bc0000).",
+        "other": "Dark tinted glass, black interior with brushed metal, four round exhaust tips grouped in the centre of the tail, cream number plate with a handwritten signature."
+      },
+      "shape": "Low mid-engine hypercar, 4.6 m long in the model: long teardrop cabin, big fixed rear wing on two struts, roof snorkel, twin teardrop headlamp pods a side, bowed mirror stems.",
+      "pageMood": "Golden-hour evening in an Italian-looking meadow: sun low on the horizon with a starburst flare, long car shadow, wildflowers and drifting seeds, tall blurred grass in the foreground, rows of cypress, soft hills, pink and violet clouds over a peach sky. Quiet and painterly. Type is large cream italic serif (Bodoni Moda, Cormorant Garamond). Studio is near black with a thin gold ring on the floor, a warm amber kicker light and a cool rim light.",
+      "uiPalette": { "bg": "#07050b", "fg": "#f6eeff", "gold": "#e8b659", "ink": "#f4ead7", "muted": "#c9b8e2", "rose": "#e3b49c" },
+      "sceneColoursApprox": { "meadow": "#3d461d", "sunSky": "#e3c38a", "pinkCloud": "#ac818c", "studioBg": "#070510" },
+      "studioIdlePanel": { "kicker": "Pagani Imola · 2020", "title": "Five, all spoken for.", "stats": ["827 CV Power", "1,246 kg Dry weight", "5 coupés Built"] },
+      "onPageLines": ["A film in ten verses", "Pagani · One of five", "Want a site this alive?", "I build fast, cinematic websites for small businesses."],
+      "caution": "The car mesh is third-party: \"2021 Pagani Imola by Ddiaz Design · CC BY-NC-SA 4.0\" (Sketchfab), and Pagani is a real marque. For 02:17 build an original low-poly car in these colours; do not reuse the mesh or badge."
+    },
+    {
+      "id": "dkcc",
+      "url": "https://dkcc-pvt-ltd.netlify.app/",
+      "pageTitle": "DKCC Pvt. Ltd. | Building Dreams, Since 1996",
+      "client": "DKCC Pvt. Ltd., turnkey construction contractor, Delhi NCR, established 1996.",
+      "onPageLines": ["Building Dreams, Since 1996.", "“Where timeless luxury meets uncompromising structural integrity.”", "Structures You'll Remember", "Scroll to walk through"],
+      "what": "The home page is a scroll-driven 3D walkthrough of one concept villa: a 60-second camera flight with seven stops (seen: arrival, living room, upper terrace, pool edge, aerial; the other two are indoors, by the stairs and upper floor), light baked in Blender Cycles. Featured project cards: Renovation ~ M2K, Façade, Rebarring, BTS ~ How We Do It.",
+      "property": {
+        "style": "Modern minimalist flat-roofed villa, Mediterranean-coastal in feel: heavy rough stone piers against floor-to-ceiling glass, thin floating roof.",
+        "floors": 2,
+        "footprintMetres": { "width": 13.65, "depth": 8.45, "height": 6.5, "source": "HOUSE box in walk.js" },
+        "roof": "Flat, in two slabs with a seam between them, deep overhang all round, thin dark fascia with a bronze edge, oak-lined soffit, grey mineral ballast on top, one small skylight.",
+        "facade": "Tall piers and one full-height wall of coursed rough split stone (dark brown-grey schist, blocks of mixed size). Between them full-height low-iron glass in slim graphite frames with pale sheer curtains. A white plaster slab band runs between the two floors.",
+        "upperFloor": "Glazed study and bedroom opening onto a cantilevered terrace with a frameless glass balustrade. A straight open flight of stone steps runs from the upper terrace down to the pool terrace along the stone wall.",
+        "interior": "Double-height living room, floating oak-tread staircase with glass balustrade, linear gas fireplace with amber flame, fluted oak wall panels, terracotta/tobacco leather lounge chairs on oak cross frames, kilim rug, terracotta urns with olive branches.",
+        "pool": "Rectangular infinity pool about 11.9 m x 5.2 m on the seaward edge, sea-green (celadon) mosaic, dark still water flush with the paving.",
+        "terrace": "Pale limestone slab paving. Timber slatted pergola on slim posts beside the house, over an oak dining table for eight. Two sun loungers with a small round table, a parasol with a daybed.",
+        "entrance": "Gravel arrival court at the end of a curving driveway. Raised dry-stone planter at the corner with large agaves and a cream plaque reading DKCC, back-lit warm. Low dry-stone retaining wall along the cliff edge.",
+        "gate": null,
+        "gateNote": "No gate or boundary wall is shown; the plot is open to an olive-grove hillside.",
+        "lawn": null,
+        "lawnNote": "No lawn: gravel, stone paving, dry grasses and wild olive grove instead.",
+        "planting": "Olive trees, blue-green agave americana, opuntia cactus, stipa grass tufts, dark cypress on the slope behind.",
+        "lighting": "Low warm sun behind the house. Warm opal lamps indoors, recessed ceiling downlights, fire glow, short bronze bollard lights with a warm slot along the paths, back-lit name plaque.",
+        "setting": "Cliff terrace about 8 m above a calm bay, hazy layered hills, and on the far shore a white domed palace with rows of lit arches."
+      },
+      "materials": ["Split coastal schist (ash, bronze, oxide, smoke tones)", "Limestone ashlar and limestone paving", "Mineral plaster, oyster", "Quarter-sawn European oak and smoked oak", "Vein-cut travertine", "Low iron glazing", "Graphite powder coat", "Weathered architectural bronze", "Brushed champagne brass", "Patinated iron", "Architectural cast concrete", "Dry-stone walling", "Sea-green pool mosaic", "Saddle leather, linen, wool bouclé, voile"],
+      "colours": {
+        "fromSource": { "plasterOyster": "#dad5cb", "bronze": "#765e46", "graphiteFrames": "#3e3f3f", "brass": "#bf9d6f", "concrete": "#8e8b86", "patinatedIron": "#504d49", "lampGlow": "#f3deba", "fire": "#ff7731", "agave": "#60877c", "oliveLeaf": "#677355", "cypress": "#344432", "linen": "#d6c7b1", "voile": "#eae6da" },
+        "approxFromPoster": { "stonePiers": "#3d3632", "roofFascia": "#524d49", "paving": "#837f7d", "dryStoneWall": "#777677", "gravel": "#686462", "water": "#9b9b9d", "sky": "#afaeb1", "sunGlow": "#efe1d0" },
+        "siteUi": "Near-black page with pale gold small caps (card tint #0d0c0b, #2a241c, #c9a36a), font Fahkwang."
+      },
+      "modellerSummary": "Two stacked glass boxes under one thin dark flat roof with a wide overhang; three or four chunky dark stone piers; a white band at first-floor level; glass balcony upstairs; outside stair down one side; timber pergola with dining table; long rectangular pool at the edge; stone planter with agaves and a glowing DKCC plaque; olive trees and bollard lights. For night at 02:17: warm amber glow from the glazing, fire and bollards against dark stone."
+    },
+    {
+      "id": "detent",
+      "url": "https://detent-keys.netlify.app/",
+      "configuratorUrl": "https://detent-keys.netlify.app/configure",
+      "pageTitle": "Detent | Made-to-order mechanical keyboards",
+      "what": "Prototype store for made-to-order keyboards (no real orders or payments). A 3D board you build layer by layer, with an exploded view, live pricing from ₹2,499, saved builds and a share card.",
+      "onPageLines": ["Build the keyboard layer by layer.", "Six layers, one mechanical board.", "Every layer, your call.", "Options you can feel."],
+      "layers": ["Keycaps", "Switches", "Plate", "PCB", "Foam", "Case"],
+      "layoutShown": "Hero shows a 60% board in three-quarter view: 5 rows, standard ANSI 60% (number row with Bksp, Tab row, Caps row with Enter, Shift row, bottom row Ctrl Win Alt Space Alt Win Fn Ctrl). Charcoal case with a raised rim, off-white keycaps with grey top legends, \"DetentKeys\" printed on the spacebar, on a pale grey-white backdrop.",
+      "sizes": ["60%", "65%", "75%", "TKL", "96%", "100%"],
+      "options": {
+        "switchSystem": ["Mechanical", "Membrane"],
+        "switchType": ["Linear (red)", "Tactile (brown)", "Clicky (blue)"],
+        "keycapProfile": ["Cherry", "OEM", "Sculpted"],
+        "legends": ["Double-shot (top)", "Side-printed (front)"],
+        "mount": ["Tray", "Gasket"],
+        "oled": "Small screen at the top right of the case running Detent OS (clock, GIFs, focus timer, Snake)",
+        "rgb": ["Off", "Static", "Breathing", "Wave", "Spectrum"],
+        "modeSwitch": ["Off", "Wired", "Bluetooth", "2.4G"]
+      },
+      "colourwaysNote": "The portfolio blurb says six concept colourways; the live site now lists twelve preset builds. Case and keycap colours can also be picked freely.",
+      "colourways": [
+        { "id": "graphite", "name": "Graphite", "size": "60%", "case": "#2f3237", "keycap": "#e8e4da", "rgb": null, "tag": "Minimal 60" },
+        { "id": "bone", "name": "Bone", "size": "TKL", "case": "#e8e4da", "keycap": "#cfc6b4", "rgb": null, "tag": "Quiet office" },
+        { "id": "slate", "name": "Slate", "size": "60%", "case": "#5b6f8f", "keycap": "#dfe5ee", "rgb": "#7fb2ff", "tag": "Loud and proud" },
+        { "id": "sage", "name": "Sage", "size": "100%", "case": "#9aae98", "keycap": "#eef0e6", "rgb": null, "tag": "Full-size, soft" },
+        { "id": "clay", "name": "Clay", "size": "TKL", "case": "#b5523b", "keycap": "#f1e3cf", "rgb": null, "tag": "Warm retro" },
+        { "id": "sunflower", "name": "Sunflower", "size": "60%", "case": "#e0b341", "keycap": "#3b3f45", "rgb": null, "tag": "Bold contrast" },
+        { "id": "midnight", "name": "Midnight", "size": "75%", "case": "#1c2333", "keycap": "#2c3550", "rgb": "#2ad4ff", "tag": "Night owl" },
+        { "id": "matcha", "name": "Matcha", "size": "65%", "case": "#f3efe2", "keycap": "#8fae7e", "rgb": null, "tag": "Cafe desk" },
+        { "id": "arctic", "name": "Arctic", "size": "96%", "case": "#f4f6f8", "keycap": "#cfe3f4", "rgb": "#9fd8ff", "tag": "Numbers, compact" },
+        { "id": "ember", "name": "Ember", "size": "75%", "case": "#24201e", "keycap": "#e2672f", "rgb": "#ff6a2a", "tag": "Gamer heat" },
+        { "id": "lavender", "name": "Lavender", "size": "65%", "case": "#b9a6d8", "keycap": "#f2eef9", "rgb": "#c59bff", "tag": "Soft pastel" },
+        { "id": "mono", "name": "Mono", "size": "TKL", "case": "#121314", "keycap": "#1e2022", "rgb": null, "tag": "Budget stealth" }
+      ],
+      "fitsThe0217Palette": ["midnight", "lavender", "slate", "ember", "clay"]
+    },
+    {
+      "id": "auren-frame",
+      "url": "https://yatharthwebs.site/Mockup-aurenframe/",
+      "pageTitle": "Auren Frame",
+      "what": "Sample (mockup) brand site for one pair of matte spectacles, Median I: a 3D frame that turns as you scroll through five parts, then five colourways.",
+      "onPageLines": ["The considered frame", "Cut square. Finished matte.", "Five colours. One considered frame.", "Made for every day."],
+      "shape": "Bold square-cut full-rim frame, slightly wider than tall, softly rounded corners, thick matte front, short straight bridge, nose pads moulded into the frame. Dark smoke lenses. Brass-tone barrel hinges. Slim temples with a gold-tone sleeve near the hinge carrying the Auren mark, ending in curved tips.",
+      "parts": [
+        { "n": "01", "name": "Frame", "line": "Cut square. Finished matte. A front that sits light and holds its line, with nose pads moulded into the frame." },
+        { "n": "02", "name": "Lens", "line": "A smoke lens that cuts glare and keeps colour true." },
+        { "n": "03", "name": "Hinge", "line": "A brass-tone barrel hinge. Opens clean, closes with a click." },
+        { "n": "04", "name": "Temple", "line": "A slim temple with a gold-tone sleeve and the Auren mark." },
+        { "n": "05", "name": "Tip", "line": "Curved tips that stay put, all day." }
+      ],
+      "colourways": [
+        { "id": "obsidian", "name": "Obsidian", "frame": "#111113", "metal": "#C8A66A", "lens": "#1B1B1E", "bgFrom": "#0B0B0D", "bgTo": "#2A2A30", "line": "Matte black with brass-tone detail." },
+        { "id": "carmine", "name": "Carmine", "frame": "#5E0F1B", "metal": "#C9A15B", "lens": "#2A1A1D", "bgFrom": "#240910", "bgTo": "#8C1A2B", "line": "Matte red with brass-tone detail." },
+        { "id": "viridian", "name": "Viridian", "frame": "#123D33", "metal": "#D2B877", "lens": "#16231F", "bgFrom": "#06201A", "bgTo": "#2F6B5A", "line": null },
+        { "id": "ultramarine", "name": "Ultramarine", "frame": "#1B2370", "metal": "#C9CED8", "lens": "#161A2E", "bgFrom": "#070A24", "bgTo": "#2B3A9E", "line": "Matte blue with brass-tone detail." },
+        { "id": "saffron", "name": "Saffron", "frame": "#7A4A0E", "metal": "#E0B25C", "lens": "#2A2012", "bgFrom": "#2A1805", "bgTo": "#C98A1F", "line": null }
+      ],
+      "pageMood": "Near-black page that takes a soft gradient in the active colour, very large cream serif title (#f2ede4), small spaced caps, a row of colour pills along the bottom. Calm, premium, quiet.",
+      "note": "Default colourway is Obsidian. Ultramarine is the only one with silver-tone metal (#C9CED8). CONTRACT.md puts his folded glasses on the bedside table; Obsidian or Ultramarine suit the night palette."
+    }
+  ],
+
+  "terminal": {
+    "url": "https://yatharthwebs.site/terminal.html",
+    "pageTitle": "Yatharth Webs — Terminal",
+    "metaDescription": "Me, as a terminal. Type help, spin the commit roulette, play snake, or try sudo hire yatharth.",
+    "windowTitle": "yatharth@webs: ~",
+    "prompt": "visitor@webs:~$",
+    "welcome": "Yatharth Webs terminal. Type help for a lot more commands, or hit roulette to get something to build.",
+    "notFound": "command not found: <cmd>. Type help.",
+    "font": "JetBrains Mono",
+    "tone": "Playful and self-aware developer humour in short lower-case lines. A running chai joke, mock hacker theatre that always collapses into \"I build websites for local shops\", and gentle nudges toward pricing and contact. Never mean, never long.",
+    "helpGroups": {
+      "the real stuff": ["about", "projects", "pricing", "skills", "contact", "exit"],
+      "games": ["snake", "run", "guess", "typing", "roulette"],
+      "toys": ["neofetch", "theme", "matrix", "hack", "ping", "fortune", "joke", "8ball", "flip", "roll", "cowsay", "git log", "open site", "history", "coffee", "date", "echo", "clear"]
+    },
+    "helpFooter": "Tab completes. Up/Down = history. There are secrets. Try sudo hire yatharth",
+    "quickButtons": ["help", "about", "projects", "pricing", "contact", "games", "snake", "run", "roulette", "matrix", "theme", "neofetch", "exit"],
+    "hiddenCommands": ["vim", "hello", "hi", "pwd", "uname", "uptime", "whoami", "ls", "rm", "sudo", "sudo hire yatharth", "git status", "reboot", "bsod", "rickroll", "home"],
+    "keys": { "Tab": "complete a command", "Up/Down": "history", "Ctrl+L": "clear", "Konami code": "+30 lives. Cheat code accepted." },
+    "commands": {
+      "about": "Yatharth Jorwal, web developer from Delhi. I run Yatharth Webs: simple, fast websites that get local shops found on Google. First chat to live site in five days, pricing from ₹1,500.",
+      "projects": "Lists live client sites, my own build, sample mockups (not client work), with links to the projects page and GitHub.",
+      "pricing": "Starter ₹1,500–2,000 (one page, live in 3–5 days); Standard ₹3,500–4,500 (multi-page + contact form); Growth ₹5,500–6,500 (Standard + SEO and social integration). Founding-client rates.",
+      "skills": "HTML, CSS, JavaScript; mobile-friendly sites for shops, cafes, salons and online stores; enquiry forms and review sections wired to Google Sheets (Apps Script); basic SEO.",
+      "contact": "Email, Instagram, X, GitHub, Site (the phone entry is omitted here).",
+      "roulette": "Three reels (use / make / rule) spin and print \"Today's commit: make <thing> using <stack>, <rule>.\" plus a git commit line.",
+      "neofetch": "ASCII Y logo and rows: Role web developer, Delhi · Brand Yatharth Webs · Builds sites for local shops · Turnaround 5 days · From ₹1,500 · Shell portfolio.sh · Fuel chai, mostly",
+      "theme": "theme <name>: graphite, classic, amber, mint, rose",
+      "matrix": "Eight seconds of falling katakana, then: Wake up, visitor. Type help.",
+      "hack": "Scanning ports, Bypassing firewall, Decrypting mainframe, Downloading everything, each with a progress bar, then ACCESS DENIED. Just kidding. I build websites for local shops. Type pricing.",
+      "ping": "PING yatharthwebs.site (your shop, online): day=1 we chat, day=3 you see a live preview, day=5 your site goes live. 3 packets sent, 3 received, 0% shops left without a website.",
+      "git log": "Five joke commits, ending: 0000001 initial commit, chai in hand",
+      "git status": "On branch main. Nothing to commit, working tree clean. Suspicious. Type roulette and go build something.",
+      "fortune": "One of six one-liners about shipping and shops.",
+      "joke": "One of four programmer jokes.",
+      "8ball": "Needs a question; answers such as: Ask again after chai. / Ship it.",
+      "flip": "heads or tails",
+      "roll": "roll <n>: dN result, default d6",
+      "cowsay": "ASCII cow; default text: moo. hire yatharth.",
+      "open": "open <site|nutrition|projects|github|instagram> opens that link",
+      "snake": "20x20 snake game. Arrows, WASD or swipe. Esc to quit.",
+      "run": "Jump-the-cacti runner. Tap, Space or Up to jump.",
+      "guess": "Guess a number from 1 to 100; higher ↑ / lower ↓.",
+      "typing": "Typing speed test on one sentence; reports wpm and accuracy.",
+      "games": "Lists snake, run, guess, typing, roulette with one-line hints.",
+      "vim": "-- INSERT --  you are trapped. Type :q to escape.",
+      "hello": "Hello, visitor. Need a website? / Hey! Try games. / Namaste. Type help.",
+      "whoami": "a visitor with good taste",
+      "pwd": "/home/visitor/yatharth-webs",
+      "uname": "YatharthOS 1.0 chai-kernel delhi x86_64",
+      "uptime": "up 5 days, 0 shops without a website",
+      "ls": "about  projects  pricing  skills  contact  roulette",
+      "coffee": "Brewing... done. +10 focus, -1 sleep.",
+      "rm": "Nice try. This portfolio is read-only, and so is my patience.",
+      "sudo": "visitor is not in the sudoers file. This incident will be reported to chai. (sudo make me a sandwich: Okay.)",
+      "sudo hire yatharth": "[sudo] password for visitor: ******** then Access granted. Hiring process started... then a contact link (use the email).",
+      "reboot": "BIOS check... ok / loading yatharth.kernel... ok / mounting chai... ok / starting websites... ok / Welcome back. Type help.",
+      "bsod": "Blue screen: Your portfolio ran into a problem and needs a website. Stop code: NO_WEBSITE_FOUND",
+      "rickroll": "you asked for it: click",
+      "date": "Prints the current date and time.",
+      "echo": "Prints its argument.",
+      "history": "Numbered list of commands typed.",
+      "clear": "Clears the screen.",
+      "exit": "logging out... then returns to the main site (alias: home)."
+    },
+    "linesThatFit0217": [
+      "The best commit message is the one you will understand at 2 a.m.",
+      "Brewing... done. +10 focus, -1 sleep.",
+      "mounting chai... ok",
+      "Ship the ugly version. Make it pretty on Thursday.",
+      "0000001 initial commit, chai in hand"
+    ],
+    "easterEggSuggestion": "BRIEF.md has the cat walk on the keyboard until the monitor completes a terminal command. Good candidates, short and on tone: sudo hire yatharth (then offer the terminal link or the email), coffee, fortune, neofetch.",
+    "themes": {
+      "graphite": { "default": true, "bg": "#07080c", "panel": "#0d1017", "accent": "#f0a04b", "accent2": "#ff8a5c", "text": "#dfe5f1", "dim": "#7a859b" },
+      "classic": { "bg": "#0a1626", "panel": "#0f2137", "accent": "#22d3c5", "accent2": "#f6c945", "text": "#d6e4ee", "dim": "#7d94a8" },
+      "amber": { "bg": "#1a1206", "panel": "#261a08", "accent": "#ffb000", "accent2": "#ff7a00", "text": "#d6e4ee", "dim": "#7d94a8" },
+      "mint": { "bg": "#08150f", "panel": "#0d2318", "accent": "#5cff9d", "accent2": "#d6ff5c", "text": "#d6e4ee", "dim": "#7d94a8" },
+      "rose": { "bg": "#170a14", "panel": "#241021", "accent": "#ff7ac6", "accent2": "#ffd166", "text": "#d6e4ee", "dim": "#7d94a8" }
+    },
+    "themeNote": "The default graphite theme (amber #f0a04b and coral #ff8a5c on near-black blue) already matches the 02:17 palette; error text is #ff6b6b."
+  }
+}

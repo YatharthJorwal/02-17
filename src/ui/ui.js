@@ -1,0 +1,295 @@
+// The HTML interface over the canvas. The time is four enamel number plates: they count up
+// while loading, sit over the planet on the title, and move to the corner to become the way back.
+import '../styles/ui.css';
+import { Vector3 } from 'three';
+
+const TARGET = 137; // 02:17, in minutes
+const _v = new Vector3();
+
+const HTML = /* html */ `
+  <svg class="defs" aria-hidden="true">
+    <filter id="rough" x="-5%" y="-10%" width="110%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" />
+      <feDisplacementMap in="SourceGraphic" scale="5" />
+    </filter>
+  </svg>
+  <div class="veil"></div>
+  <div class="grain" aria-hidden="true"></div>
+  <button class="clock" data-at="centre" aria-label="Back to the title" disabled>
+    <span class="tile" style="--i:0;--spin:-14"><b>0</b></span>
+    <span class="tile" style="--i:1;--spin:9"><b>0</b></span>
+    <span class="tile tile--colon" style="--i:2;--spin:0"></span>
+    <span class="tile" style="--i:3;--spin:-8"><b>0</b></span>
+    <span class="tile" style="--i:4;--spin:16"><b>0</b></span>
+  </button>
+  <div class="actions">
+    <button class="begin">Begin</button>
+    <button class="startover" hidden>Start over</button>
+  </div>
+  <button class="sound" aria-label="Sound" aria-pressed="false">
+    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 13.2 9.6 13 15.4 7.6 15 24.6 9.4 19.4 5.2 19.2Z" fill="currentColor" />
+      <g class="waves"><path d="M20 12.4c1.9 2.2 1.9 5.2.2 7.4" /><path d="M23.6 8.8c3.9 4.2 3.8 10.4.3 14.6" /></g>
+      <g class="mute"><path d="M20.4 12.6 27 19.6" /><path d="M27.2 12.4 20.6 19.8" /></g>
+    </svg>
+  </button>
+  <div class="hints">
+    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk</span>
+    <span><kbd>Shift</kbd> run</span>
+    <span><kbd>Space</kbd> jump</span>
+    <span><kbd>E</kbd> poke</span>
+    <span><kbd>M</kbd> meow</span>
+  </div>
+  <div class="label"><div class="label__in"><span></span><kbd>E</kbd></div></div>
+  <div class="bubble"><i></i><i></i><div class="bubble__in"><span></span></div></div>
+  <div class="card" role="dialog" aria-modal="false" aria-labelledby="card-title">
+    <button class="card__close" aria-label="Close">&times;</button>
+    <p class="card__kicker"></p>
+    <h2 id="card-title"></h2>
+    <div class="card__body"></div>
+    <div class="card__links"></div>
+    <p class="card__hint">Esc to close</p>
+  </div>
+`;
+
+export function createUI(app) {
+  const root = document.querySelector('#ui');
+  root.innerHTML = HTML;
+  root.dataset.state = 'loading';
+  const $ = (selector) => root.querySelector(selector);
+  const clock = $('.clock');
+  const digits = [...clock.querySelectorAll('b')];
+  const label = $('.label');
+  const bubble = $('.bubble');
+  const bubbleText = $('.bubble__in span');
+  const card = $('.card');
+  const hints = $('.hints');
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  // ---- the time ----
+  function setClock(minutes) {
+    const m = Math.round(minutes);
+    const text = `0${Math.floor(m / 60)}${String(m % 60).padStart(2, '0')}`;
+    digits.forEach((el, i) => {
+      if (el.textContent === text[i]) return;
+      el.textContent = text[i];
+      el.parentElement.classList.remove('flip');
+      void el.parentElement.offsetWidth;
+      el.parentElement.classList.add('flip');
+    });
+  }
+
+  let goal = 0;
+  let shown = 0;
+  let loadingDone = null;
+  let lastTick = performance.now();
+  function tickLoading(now) {
+    const dt = Math.min((now - lastTick) / 1000, 0.1);
+    lastTick = now;
+    // Never slower than a minute every 25 ms, so a cached load still counts up.
+    shown = Math.min(goal, shown + Math.max(40, (goal - shown) * 4) * dt);
+    setClock(shown);
+    if (shown >= TARGET) loadingDone?.();
+    else requestAnimationFrame(tickLoading);
+  }
+  requestAnimationFrame(tickLoading);
+
+  function moveClock(at) {
+    clock.dataset.at = at;
+    clock.classList.remove('toss');
+    void clock.offsetWidth;
+    clock.classList.add('toss');
+  }
+
+  // ---- anchored things ----
+  let labelAnchor = null;
+  let bubbleAnchor = null;
+  // park: when the anchor is out of view (the cat looking out of the window), sit at the bottom of the screen instead
+  function pin(el, anchor, park = false) {
+    _v.copy(anchor()).project(app.camera);
+    if (park && (_v.z >= 1 || Math.abs(_v.x) > 0.9 || Math.abs(_v.y) > 0.9)) _v.set(0, -0.62, 0);
+    const x = (_v.x * 0.5 + 0.5) * window.innerWidth;
+    const y = (-_v.y * 0.5 + 0.5) * window.innerHeight;
+    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    el.style.visibility = _v.z < 1 ? 'visible' : 'hidden';
+  }
+
+  // ---- thought bubble ----
+  let saying = null; // { lines, index, t, typed, done, anchor, onLine }
+  function endSaying() {
+    const s = saying;
+    saying = null;
+    bubble.classList.remove('on');
+    s?.done();
+  }
+
+  // ---- card ----
+  let cardDone = null;
+  let cardReturnFocus = null;
+  function closeCard() {
+    if (!cardDone) return;
+    card.classList.remove('on');
+    cardReturnFocus?.focus?.();
+    const done = cardDone;
+    cardDone = null;
+    done();
+  }
+  $('.card__close').addEventListener('click', closeCard);
+  window.addEventListener('keydown', (e) => {
+    if (!cardDone || e.repeat) return;
+    if (e.code === 'Escape' || (e.code === 'KeyE' && !e.target.closest?.('a'))) {
+      e.preventDefault();
+      closeCard();
+    }
+  });
+
+  // ---- buttons ----
+  $('.begin').addEventListener('click', () => app.events.emit('ui:begin'));
+  $('.startover').addEventListener('click', () => app.events.emit('ui:startover'));
+  clock.addEventListener('click', () => app.events.emit('ui:back'));
+  $('.sound').addEventListener('click', (e) => {
+    const muted = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+    e.currentTarget.setAttribute('aria-pressed', String(muted));
+    app.events.emit('ui:sound', muted);
+  });
+  root.addEventListener('pointerdown', (e) => e.target.closest('button, a, .card') && e.stopPropagation());
+
+  const ui = {
+    root,
+
+    loading: {
+      /** @param {number} p 0..1 */
+      set(p) {
+        goal = Math.max(goal, p * TARGET);
+      },
+      /** Resolves once the clock has counted up to 02:17 (or after 5 s in a hidden tab, where nothing animates). */
+      finish() {
+        goal = TARGET;
+        return Promise.race([new Promise((resolve) => (loadingDone = resolve)), wait(5000)]).then(() => {
+          shown = TARGET;
+          setClock(TARGET);
+          return wait(350);
+        });
+      },
+    },
+
+    title: {
+      show({ canContinue = false } = {}) {
+        root.dataset.state = 'title';
+        $('.startover').hidden = !canContinue;
+        clock.disabled = true;
+        if (clock.dataset.at !== 'centre') moveClock('centre');
+      },
+      /** The plates leave for the corner. Resolves when they have landed. */
+      hide() {
+        root.dataset.state = 'intro';
+        moveClock('corner');
+        document.activeElement?.blur?.();
+        return wait(1250);
+      },
+    },
+
+    hud: {
+      show() {
+        root.dataset.state = 'play';
+        clock.disabled = false;
+        hints.classList.add('on');
+        clearTimeout(ui.hud.timer);
+        ui.hud.timer = setTimeout(() => hints.classList.remove('on'), 14000);
+      },
+      hide() {
+        clock.disabled = true;
+        hints.classList.remove('on');
+      },
+    },
+
+    label: {
+      /** @param {{ text: string, key?: string, anchor: () => Vector3 }} options */
+      show({ text, key = 'E', anchor }) {
+        label.querySelector('span').textContent = text;
+        label.querySelector('kbd').textContent = key;
+        labelAnchor = anchor;
+        pin(label, anchor);
+        label.classList.add('on');
+      },
+      hide() {
+        label.classList.remove('on');
+        labelAnchor = null;
+      },
+    },
+
+    bubble: {
+      /**
+       * The cat thinks. Lines type themselves out; any key or click moves on.
+       * @param {string[]} lines
+       * @param {{ anchor: () => Vector3, onLine?: (index: number) => void }} options
+       * @returns {Promise<void>} when the last line has been dismissed (or clear() was called)
+       */
+      say(lines, { anchor, onLine }) {
+        endSaying();
+        bubbleAnchor = anchor;
+        return new Promise((done) => {
+          saying = { lines, index: 0, t: 0, typed: -1, done, onLine };
+          onLine?.(0);
+          bubble.classList.add('on');
+        });
+      },
+      clear: endSaying,
+      get active() {
+        return !!saying;
+      },
+    },
+
+    card: {
+      /** @returns {Promise<void>} when it is closed */
+      open({ kicker = '', title, body = [], links = [] }) {
+        closeCard();
+        $('.card__kicker').textContent = kicker;
+        $('#card-title').textContent = title;
+        $('.card__body').replaceChildren(...body.map((text) => Object.assign(document.createElement('p'), { textContent: text })));
+        $('.card__links').replaceChildren(
+          ...links.map((link) => Object.assign(document.createElement('a'), { href: link.url, target: '_blank', rel: 'noopener', textContent: link.label })),
+        );
+        cardReturnFocus = document.activeElement;
+        card.classList.add('on');
+        ($('.card__links a') ?? $('.card__close')).focus({ preventScroll: true });
+        app.events.emit('ui:card', true);
+        return new Promise((resolve) => (cardDone = resolve));
+      },
+      close: closeCard,
+      get isOpen() {
+        return !!cardDone;
+      },
+    },
+
+    /** Once a frame, after the camera has moved. */
+    update() {
+      if (labelAnchor) pin(label, labelAnchor);
+      if (!saying) return;
+      pin(bubble, bubbleAnchor, true);
+      const s = saying;
+      const line = s.lines[s.index];
+      s.t += app.time.dt;
+      const typed = Math.min(Math.floor(s.t * 38), line.length);
+      if (typed !== s.typed) {
+        s.typed = typed;
+        const last = s.index === s.lines.length - 1;
+        bubbleText.textContent = line.slice(0, typed);
+        if (typed === line.length && !last) bubbleText.insertAdjacentHTML('beforeend', '<b class="bubble__more">&#9662;</b>');
+        if (typed && typed < line.length && typed % 3 === 0) app.events.emit('ui:type');
+      }
+      const full = line.length / 38;
+      const skip = app.input.any && s.t > 0.25;
+      if (skip && s.t < full) s.t = full; // first press finishes the line
+      else if ((skip && s.t > full + 0.15) || s.t > full + 2.6 + line.length * 0.05) {
+        if (s.index < s.lines.length - 1) {
+          s.index++;
+          s.t = 0;
+          s.typed = -1;
+          s.onLine?.(s.index);
+        } else endSaying();
+      }
+    },
+  };
+  return ui;
+}

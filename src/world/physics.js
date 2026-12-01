@@ -1,0 +1,186 @@
+// The Rapier world: the planet ball, one fixed body per placement, movers (the lift),
+// and knockable props pulled by the gravity field. docs/research/physics-proto.md has the quirks.
+import { Matrix4, Quaternion, Vector3 } from 'three';
+import { localBox, meshesOf } from '../core/assets.js';
+import { PLANET_RADIUS } from '../content/layout.js';
+import { applyFieldGravity } from './gravity.js';
+
+const GRAVITY = 20;
+const _m = new Matrix4();
+const _inv = new Matrix4();
+const _p = new Vector3();
+const _q = new Quaternion();
+const _s = new Vector3();
+const _c = new Vector3();
+const _h = new Vector3();
+const _v = new Vector3();
+const ONE = new Vector3(1, 1, 1);
+
+export function createPhysics(app) {
+  const { RAPIER } = app;
+  const world = new RAPIER.World({ x: 0, y: 0, z: 0 });
+  world.timestep = 1 / 60;
+  world.createCollider(RAPIER.ColliderDesc.ball(PLANET_RADIUS).setFriction(0.9));
+
+  const dynamics = []; // { node, body, parentInv, startP, startQ, still }
+  const movers = []; // { node, body }
+  const byNode = new Map(); // col_ node -> collider
+
+  // A collider for `node`, expressed in the frame whose inverse world matrix is `frameInv`.
+  function describe(node, frameInv) {
+    node.updateWorldMatrix(true, false);
+    _m.multiplyMatrices(frameInv, node.matrixWorld);
+    const shape = node.userData.shape ?? 'box';
+    if (shape === 'hull' || shape === 'trimesh') {
+      const points = [];
+      const index = [];
+      for (const mesh of meshesOf(node)) {
+        const base = points.length / 3;
+        const pos = mesh.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          _v.fromBufferAttribute(pos, i).applyMatrix4(_m);
+          points.push(_v.x, _v.y, _v.z);
+        }
+        const idx = mesh.geometry.index;
+        for (let i = 0; i < (idx ? idx.count : pos.count); i++) index.push(base + (idx ? idx.getX(i) : i));
+      }
+      const desc =
+        shape === 'hull'
+          ? RAPIER.ColliderDesc.convexHull(new Float32Array(points))
+          : RAPIER.ColliderDesc.trimesh(new Float32Array(points), new Uint32Array(index));
+      if (desc) return desc;
+    }
+    _m.decompose(_p, _q, _s);
+    const box = localBox(node);
+    box.getCenter(_c).multiply(_s).applyQuaternion(_q).add(_p);
+    box.getSize(_h).multiply(_s).multiplyScalar(0.5);
+    const desc =
+      shape === 'ball'
+        ? RAPIER.ColliderDesc.ball(Math.max(_h.x, _h.y, _h.z))
+        : RAPIER.ColliderDesc.cuboid(Math.max(_h.x, 0.005), Math.max(_h.y, 0.005), Math.max(_h.z, 0.005));
+    return desc.setTranslation(_c.x, _c.y, _c.z).setRotation({ x: _q.x, y: _q.y, z: _q.z, w: _q.w });
+  }
+
+  function bodyAt(desc, node) {
+    node.updateWorldMatrix(true, false);
+    node.matrixWorld.decompose(_p, _q, _s);
+    return world.createRigidBody(desc.setTranslation(_p.x, _p.y, _p.z).setRotation({ x: _q.x, y: _q.y, z: _q.z, w: _q.w }));
+  }
+
+  function attach(root, body, nodes) {
+    _inv.copy(root.matrixWorld).invert();
+    const frameInv = _inv.clone();
+    for (const node of nodes) byNode.set(node, world.createCollider(describe(node, frameInv).setFriction(0.9), body));
+  }
+
+  const physics = {
+    world,
+    dynamics,
+
+    /** One fixed body at root's transform carrying every col_ node given. */
+    addStatic(root, nodes) {
+      if (nodes.length) attach(root, bodyAt(RAPIER.RigidBodyDesc.fixed(), root), nodes);
+    },
+
+    /**
+     * A body that follows `node` when the engine moves it (the lift cabin).
+     * Fixed and teleported, not kinematic: Rapier's character controller cancels its own slide
+     * on a kinematic floor and the cat cannot take a step there.
+     * shortcut: props inside are not carried, make it kinematic again if a mover ever holds props.
+     */
+    addMover(node, nodes) {
+      const body = bodyAt(RAPIER.RigidBodyDesc.fixed(), node);
+      attach(node, body, nodes);
+      movers.push({ node, body, at: new Vector3().setFromMatrixPosition(node.matrixWorld) });
+      return body;
+    },
+
+    /** A knockable prop. Its own mesh bounds are its collider; its origin is its centre of mass. */
+    addDynamic(node) {
+      const body = bodyAt(RAPIER.RigidBodyDesc.dynamic().setLinearDamping(0.2).setAngularDamping(0.6), node);
+      const inv = node.matrixWorld.clone().invert();
+      // col_ children, if any, are its shape (a chair: seat and back); otherwise its own bounds.
+      const cols = node.children.filter((child) => child.name.startsWith('col_'));
+      const mass = (node.userData.mass ?? 0.2) / Math.max(cols.length, 1);
+      for (const part of cols.length ? cols : [node]) {
+        if (part !== node) part.visible = false;
+        world.createCollider(describe(part, inv).setMass(mass).setFriction(0.8).setRestitution(0.15), body);
+      }
+      const t = body.translation();
+      const r = body.rotation();
+      dynamics.push({
+        node,
+        body,
+        parentInv: node.parent.matrixWorld.clone().invert(),
+        startP: { x: t.x, y: t.y, z: t.z },
+        startQ: { x: r.x, y: r.y, z: r.z, w: r.w },
+        still: 0,
+      });
+      return body;
+    },
+
+    collider: (node) => byNode.get(node),
+    /** For debugging: the name of the col_ node a Rapier collider was made from. */
+    nameOf(collider) {
+      for (const [node, c] of byNode) if (c.handle === collider.handle) return node.name;
+      return collider.parent()?.isDynamic() ? 'dyn' : 'planet';
+    },
+
+    step() {
+      for (const mover of movers) {
+        mover.node.updateWorldMatrix(true, false);
+        mover.node.matrixWorld.decompose(_p, _q, _s);
+        if (mover.at.equals(_p)) continue; // movers slide, they never turn
+        mover.body.setTranslation(mover.at.copy(_p), true);
+      }
+      for (const d of dynamics) {
+        if (d.body.isSleeping()) continue;
+        // Props on the ball never fall asleep by themselves (they rock by fractions of a millimetre).
+        const v = d.body.linvel();
+        const w = d.body.angvel();
+        const quiet = Math.hypot(v.x, v.y, v.z) < 0.06 && Math.hypot(w.x, w.y, w.z) < 0.3;
+        d.still = quiet ? d.still + 1 : 0;
+        if (d.still > 30) {
+          d.body.sleep();
+          continue;
+        }
+        const t = d.body.translation();
+        const r = Math.hypot(t.x, t.y, t.z);
+        if (r < PLANET_RADIUS - 2 || r > PLANET_RADIUS + 30) resetOne(d);
+      }
+      applyFieldGravity(world.bodies, app.field, GRAVITY);
+      world.step();
+    },
+
+    syncVisuals() {
+      for (const d of dynamics) {
+        if (d.body.isSleeping() && d.synced) continue;
+        d.synced = d.body.isSleeping();
+        _m.compose(_p.copy(d.body.translation()), _q.copy(d.body.rotation()), ONE).premultiply(d.parentInv);
+        _m.decompose(d.node.position, d.node.quaternion, _s);
+      }
+    },
+
+    /** Put every prop back where it started. */
+    reset() {
+      dynamics.forEach(resetOne);
+    },
+
+    /** @returns {{ distance: number, collider: object } | null} */
+    raycast(origin, dir, maxDist) {
+      const hit = world.castRay(new RAPIER.Ray(origin, dir), maxDist, true);
+      return hit ? { distance: hit.timeOfImpact ?? hit.toi, collider: hit.collider } : null;
+    },
+  };
+
+  function resetOne(d) {
+    d.body.setTranslation(d.startP, true);
+    d.body.setRotation(d.startQ, true);
+    d.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    d.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    d.still = 0;
+    d.synced = false;
+  }
+
+  return physics;
+}
