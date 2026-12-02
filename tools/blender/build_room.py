@@ -30,6 +30,7 @@ F = 3.10       # room floor
 M = F + 0.50   # mattress top
 T = F + 0.75   # desk top
 B = F + 0.55   # bedside table top
+PC = (3.67, 3.47)  # the PC tower's centre on the desk
 
 
 def ellipse(a, b, n=20):
@@ -134,25 +135,59 @@ def build_bedside():
     lib.cyl("lamp_stem", 0.014, 0.15, (1.55, 3.6, B + 0.03), mat="steel")
     lib.cyl("glow_nightlamp", 0.1, 0.13, (1.55, 3.6, B + 0.15), radius_top=0.065, sides=14, bevel=0.012,
             mat=lib.emit("amber_window", 2.0))
-    # his glasses, folded: two square dark rims, a bridge, the temples folded behind
-    gz = B + 0.012
-    gx, gy = 1.33, 3.31  # moved 6 cm toward the front to make room for the clock
-    for sx in (-1, 1):
-        cx = gx + sx * 0.048
-        lib.tube("rim", [(cx - 0.038, gy - 0.028, gz), (cx + 0.038, gy - 0.028, gz), (cx + 0.038, gy + 0.028, gz),
-                         (cx - 0.038, gy + 0.028, gz), (cx - 0.038, gy - 0.028, gz)], 0.009, sides=4,
-                 mat="plastic_black")
-    lib.tube("bridge", [(gx - 0.012, gy + 0.018, gz), (gx, gy + 0.024, gz + 0.004), (gx + 0.012, gy + 0.018, gz)],
-             0.008, sides=4, mat="plastic_black")
-    lib.tube("temple", [(gx - 0.088, gy + 0.03, gz + 0.012), (gx - 0.088, gy + 0.045, gz + 0.016),
-                        (gx + 0.06, gy + 0.045, gz + 0.016)], 0.008, sides=4, mat="plastic_black")
-    lib.tube("temple", [(gx + 0.088, gy + 0.03, gz + 0.026), (gx + 0.088, gy + 0.05, gz + 0.03),
-                        (gx - 0.06, gy + 0.05, gz + 0.03)], 0.008, sides=4, mat="plastic_black")
+    build_glasses(1.33, 3.31, B)
     # phone, face down, charging
     lib.box("phone", (0.085, 0.16, 0.02), (1.56, 3.35, B), rot=(0, 0, 18), bevel=0.008, mat="plastic_black")
     lib.blob("phone_cam", (0.03, 0.03, 0.01), (1.57, 3.39, B + 0.02), mat="steel", segments=8, rings=4)
-    lib.tube("charger", [(1.54, 3.27, B + 0.01), (1.47, 3.25, B), (1.45, 3.24, B - 0.12), (1.43, 3.245, F + 0.15),
-                         (1.4, 3.3, F + 0.012)], 0.008, sides=4, smooth=True, mat="cream")
+    # the charging cable: thin, out of the phone's bottom end, over the table's east edge, hanging in a loop
+    # beside the table and up into a small charger in a socket on the north wall (the wall is home's, y 3.8)
+    wx, wz = 1.70, F + 0.30  # the charger
+    lib.tube("charger", [(1.585, 3.274, B + 0.012), (1.625, 3.268, B + 0.009), (1.662, 3.285, B - 0.012),
+                         (1.674, 3.33, B - 0.17), (1.68, 3.44, F + 0.17), (1.688, 3.58, F + 0.075),
+                         (1.697, 3.70, F + 0.13), (wx, 3.755, wz - 0.045), (wx, 3.765, wz - 0.02)], 0.007, sides=6,
+             smooth=True, mat="fur_white")
+    lib.box("socket", (0.1, 0.014, 0.12), (wx, 3.793, wz - 0.045), bevel=0.006, mat="cream")
+    lib.box("charger_plug", (0.05, 0.036, 0.06), (wx, 3.768, wz - 0.025), bevel=0.01, mat="fur_white")
+    lib.cyl("charger_boot", 0.011, 0.02, (wx, 3.765, wz - 0.04), sides=6, bevel=0, mat="fur_white")
+
+
+def build_glasses(gx, gy, z):
+    """His glasses, folded, on the bedside table: thin dark rectangular rims you can see through, a bridge,
+    slim temples folded across behind. They lean back on the temples so the rims face the dollhouse camera.
+    Modelled facing -y under a pivot, then turned a little toward +x."""
+    pivot = lib.empty("glasses_pivot", (gx, gy, z), rot=(0, 0, 14))
+    r, a, b, half = 0.006, 0.037, 0.025, 0.048   # rim tube radius, lens half width and height, lens centre x
+    lean = math.tan(math.radians(24))
+    zc = b + r                                   # lens centre height: the rim's bottom rests on the table
+
+    def at(x, h):  # a point of the leaning front plane
+        return (x, h * lean, h)
+
+    parts = []
+    for sx in (-1, 1):
+        ring = []
+        for i in range(16):  # rounded rectangle (a superellipse); the seam is at the outer side, in the hinge
+            t = i * math.tau / 16
+            c, s_ = math.cos(t), math.sin(t)
+            ring.append(at(sx * (half + a * math.copysign(abs(c) ** 0.5, c)), zc + b * math.copysign(abs(s_) ** 0.5, s_)))
+        parts.append(lib.tube("rim", ring + ring[:2], r, sides=6, mat="plastic_black", parent=pivot))
+        hx, hz = sx * (half + a + 0.004), zc + 0.012
+        hy = hz * lean
+        parts.append(lib.box("hinge", (0.012, 0.014, 0.014), (hx, hy + 0.004, hz), anchor="center", bevel=0.003,
+                             mat="plastic_black", parent=pivot))
+        # the temple: back from the hinge, folded across behind the lenses, its tip down on the table.
+        # The right one lies behind the left one, as folded glasses do.
+        back = 0.014 if sx < 0 else 0.026
+        parts.append(lib.tube("temple", [(hx, hy + 0.004, hz), (hx - sx * 0.004, hy + back, hz - 0.002),
+                                         (-sx * 0.01, hy + back + 0.002, 0.022), (-sx * 0.062, hy + back, 0.008),
+                                         (-sx * 0.078, hy + back - 0.002, 0.005)], 0.0048, sides=6, smooth=True,
+                              mat="plastic_black", parent=pivot))
+    parts.append(lib.tube("bridge", [at(-(half - a) - 0.002, zc + 0.012), at(0, zc + 0.019),
+                                     at(half - a + 0.002, zc + 0.012)], 0.0052, sides=6, smooth=True,
+                          mat="plastic_black", parent=pivot))
+    for o in parts:  # leave the pivot, keep the place: they join room_static with everything else
+        lib.set_parent(o, pivot.parent)
+    bpy.data.objects.remove(pivot)
 
 
 def lathe(name, profile, loc, sides=18, mat="steel"):
@@ -291,6 +326,7 @@ def build_window():
     for x in (-0.1, 1.9):
         lib.blob("rod_end", (0.06, 0.06, 0.06), (x, 3.7, F + 2.26), mat="wood_dark", anchor="center",
                  segments=8, rings=6)
+        lib.box("rod_bracket", (0.03, 0.1, 0.03), (x, 3.75, F + 2.245), bevel=0.005, mat="steel")  # into the wall
     for x0, x1 in ((-0.08, 0.3), (1.5, 1.88)):
         n = 8
         front = [(x0 + (x1 - x0) * i / n, 3.69 + 0.035 * math.sin(i * math.pi / 2)) for i in range(n + 1)]
@@ -326,10 +362,10 @@ def build_desk():
     lib.sign("monitor", (0.6, 0.34), (2.7, 3.6 - 0.0175 - 0.002, T + 0.42), mat=lib.emit("screen_blue", 2.5))
     # small clock under the monitor
     lib.box("clock", (0.17, 0.05, 0.075), (2.7, 3.455, T), bevel=0.012, mat="plastic_black")
-    lib.sign("clock", (0.14, 0.05), (2.7, 3.43 - 0.002, T + 0.0375), mat="screen_blue")
+    lib.sign("clock", (0.14, 0.05), (2.7, 3.43 - 0.005, T + 0.0375), mat="screen_blue")  # 5 mm proud: no flicker
 
     # PC tower: glass side faces the open (east) side of the dollhouse, three blue fans on the front
-    lib.box("pc_case", (0.3, 0.46, 0.52), (3.67, 3.47, T), bevel=0.02, mat="plastic_black")
+    lib.box("pc_case", (0.3, 0.46, 0.52), (PC[0], PC[1], T), bevel=0.02, mat="plastic_black")
     lib.box("glow_pc", (0.012, 0.38, 0.4), (3.823, 3.47, T + 0.06), bevel=0.004, mat=lib.emit("rgb_magenta", 4.0))
     lib.box("pc_gpu", (0.012, 0.26, 0.05), (3.832, 3.44, T + 0.24), bevel=0.004, mat="fur_charcoal")
     lib.blob("pc_fan_hub", (0.012, 0.09, 0.09), (3.832, 3.58, T + 0.4), mat="fur_charcoal", anchor="center",
@@ -430,7 +466,7 @@ def build_dyn():
                      + [lib.cyl("snake_band", 0.02, 0.012, p, rot=(90, 0, 60), sides=8, bevel=0, mat="auto_yellow",
                                 anchor="center") for p in ((3.74, 3.1, z), (3.65, 3.105, z))], "snake"), 0.12)
 
-    # desk chair: five-star base, gas lift, seat, back, arms. Heavy.
+    # desk chair: five-star base, gas lift, seat, back, arms. Heavy, and it only slides (extra `slide`).
     px, py = 2.95, 2.55
     chair = []
     for k in range(5):
@@ -451,10 +487,12 @@ def build_dyn():
         chair.append(lib.tube("chair_arm", [(x, py - 0.2, F + 0.42), (x, py - 0.12, F + 0.62),
                                             (x, py + 0.12, F + 0.62)], 0.018, sides=6, mat="plastic_black"))
         chair.append(lib.box("chair_armpad", (0.06, 0.22, 0.03), (x, py, F + 0.61), bevel=0.012, mat="plastic_black"))
-    chair_obj = lib.dyn(lib.join(chair, "chair"), 12.0)
+    chair_obj = lib.dyn(lib.join(chair, "chair"), 14.0, slide=1)  # slide: the engine never lets it tip
     seat = lib.collider_box("chair_seat", (0.5, 0.48, 0.1), (px, py, F + 0.35))
     back = lib.collider_box("chair_back", (0.46, 0.1, 0.5), (px, py - 0.29, F + 0.56))
-    lib.set_parent([seat, back], chair_obj)
+    # the star base: without it the cat walks under the seat and never pushes the chair
+    base = lib.collider_box("chair_base", (0.5, 0.5, 0.14), (px, py, F))
+    lib.set_parent([seat, back, base], chair_obj)
 
 
 def build_furniture():
@@ -482,18 +520,19 @@ def build_furniture():
              rings=6)
     lib.box("bath_bolt", (0.02, 0.12, 0.03), (-0.45, 1.0, F + 1.7), bevel=0.006, mat="steel")
 
-    # posters above the bed on the west wall (backing boards, signs 2 mm proud, facing +x)
+    # posters above the bed on the west wall (backing boards, signs 2 mm proud, facing +x);
+    # home lines this wall with mint to x -0.47, so the boards sit on that face, not inside it
     for pid, y, z, w, h, m in (("poster_a", 2.2, F + 1.45, 0.46, 0.64, "auto_yellow"),
                                ("poster_b", 2.95, F + 1.6, 0.5, 0.36, "wall_sky")):
-        lib.box("poster_board", (0.02, w + 0.04, h + 0.04), (-0.49, y, z), anchor="center", bevel=0.006,
+        lib.box("poster_board", (0.02, w + 0.04, h + 0.04), (-0.46, y, z), anchor="center", bevel=0.006,
                 mat="plastic_black")
-        lib.sign(pid, (w, h), (-0.478, y, z), rot=(0, 0, 90), mat=m)
+        lib.sign(pid, (w, h), (-0.446, y, z), rot=(0, 0, 90), mat=m)
 
     # rug (a dhurrie of stacked ellipses), floor cushion
     for (a, b, h, m) in ((1.15, 0.78, 0.02, "cloth_red"), (1.0, 0.65, 0.026, "cream"), (0.8, 0.48, 0.03, "cloth_red"),
                          (0.45, 0.22, 0.034, "auto_yellow")):
         lib.extrude("rug", ellipse(a, b, 24), h, (2.1, 1.25, F), bevel=0.006, mat=m)
-    lib.blob("cushion", (0.56, 0.56, 0.17), (1.3, 0.45, F + 0.02), rot=(0, 0, 20), mat="plum")
+    lib.blob("cushion", (0.56, 0.56, 0.17), (1.3, 0.45, F - 0.012), rot=(0, 0, 20), mat="plum")
     # books by the cushion, a backpack slumped against the almirah
     for k, (m, rz) in enumerate((("tarp_blue", 8), ("auto_yellow", -6), ("leaf_dark", 14))):
         lib.box("book", (0.17, 0.24, 0.04), (1.88, 0.2, F + k * 0.04), rot=(0, 0, rz), bevel=0.01, mat=m)
@@ -510,6 +549,10 @@ def build_furniture():
     for y, r in ((-0.03, 0.24), (-0.12, 0.2)):
         ring = [(r * math.cos(t), y, r * math.sin(t)) for t in (i * math.tau / 16 for i in range(17))]
         head.append(lib.tube("fan_guard", ring, 0.009, sides=4, smooth=True, mat="steel", parent=pivot))
+    for a in (0, 90):  # front guard spokes: they hold the badge
+        ca, sa = math.cos(math.radians(a)) * 0.2, math.sin(math.radians(a)) * 0.2
+        head.append(lib.tube("fan_spoke", [(-ca, -0.12, -sa), (ca, -0.12, sa)], 0.007, sides=4, mat="steel",
+                             parent=pivot))
     # the blades are their own node so the engine can spin them: origin on the axis, which is its local Y
     blades = []
     for a in (0, 120, 240):
@@ -521,7 +564,7 @@ def build_furniture():
     lib.set_parent(blades, pivot.parent)
     bpy.data.objects.remove(pivot)
     lib.point("fan", (3.62, -1.22, F + 0.4), "fan", "Fan", 0.9)
-    lib.blob("cushion_button", (0.05, 0.05, 0.03), (1.3, 0.45, F + 0.17), mat="lavender", segments=8, rings=5)
+    lib.blob("cushion_button", (0.05, 0.05, 0.03), (1.3, 0.45, F + 0.14), mat="lavender", segments=8, rings=5)
 
 
 def build_stage():
@@ -567,6 +610,9 @@ def main():
     lib.point("window", (0.9, 3.55, F + 0.95), "look", "Window", 0.9)
     lib.point("pc", (2.7, 3.35, T + 0.45), "thought", "His PC", 0.8)
     lib.point("locked_bath", (-0.2, 0.65, F + 0.3), "thought", "Bathroom", 0.9)
+    # the cat may sit on the PC case (col_pc makes its top solid), looking across the room toward the bed
+    lib.point("perch_case", (PC[0], PC[1], T + 0.52 + 0.18), "perch", "Sit on the PC", 1.6)  # reaches the floor in front of the desk
+    lib.empty("spawn_perch_case", (PC[0], PC[1], T + 0.53), rot=(0, 0, -35))
     lib.cam("intro_bed", (1.9, 1.5, F + 1.75), (0.35, 3.05, M + 0.15))
     lib.cam("intro_room", (4.25, -1.95, F + 2.75), (1.6, 1.4, F + 0.4), fov=55.0)
     lib.cam("window", (0.9, 4.1, F + 1.5), (0.9, 9.0, F + 1.3))  # just outside the glass, per CONTRACT 4.2
@@ -580,7 +626,7 @@ def main():
     lib.collider_box("bedside", (0.45, 0.45, 0.55), (1.425, 3.475, F))
     lib.collider_box("desk", (1.9, 0.7, 0.06), (2.95, 3.4, T - 0.06))
     lib.collider_box("almirah", (0.5, 1.8, 1.96), (-0.25, -0.9, F))
-    lib.collider_box("pc", (0.3, 0.46, 0.52), (3.67, 3.47, T))
+    lib.collider_box("pc", (0.3, 0.46, 0.52), (PC[0], PC[1], T))
     lib.collider_box("monitor", (0.68, 0.17, 0.66), (2.7, 3.6, T))
 
     stage = build_stage()
@@ -590,6 +636,9 @@ def main():
     lib.render_preview(prefix + "_head", views=("iso",), focus=((0.05, 3.3, M + 0.25), 0.3))
     lib.render_preview(prefix + "_desk", views=("iso",), focus=((2.95, 3.35, T + 0.25), 0.7))
     lib.render_preview(prefix + "_bedside", views=("iso", "front"), focus=((1.42, 3.45, B + 0.1), 0.38))
+    lib.render_preview(prefix + "_glasses", views=("iso",), focus=((1.36, 3.33, B + 0.04), 0.14))
+    lib.render_preview(prefix + "_cord", views=("iso", "side"), focus=((1.6, 3.5, F + 0.35), 0.5))
+    lib.render_preview(prefix + "_pc", views=("iso",), focus=((PC[0], PC[1], T + 0.3), 0.5))
     lib.render_preview(prefix + "_bowl", views=("iso",), focus=((2.05, -1.8, F + 0.2), 0.45))
     for o in stage.children:  # the stand-in north wall would hide the bag's printed front
         o.hide_render = o.name != "st_floor"

@@ -18,6 +18,9 @@ export function inZone(zone, world, margin = 0) {
   return Math.abs(_local.x) <= 0.5 + margin / sx && Math.abs(_local.y) <= 0.5 + margin / sy && Math.abs(_local.z) <= 0.5 + margin / sz;
 }
 
+/** The storey a floor height (building frame) belongs to: a slab top just under a storey line counts as that storey. */
+export const storeyOf = (y) => Math.max(Math.floor((y + 0.5) / STOREY), 0);
+
 export function createBuildings(app) {
   const list = [];
   for (const placement of app.planet.placements.values()) {
@@ -34,7 +37,13 @@ export function createBuildings(app) {
       maxFloor = Math.max(maxFloor, floor);
       tagged.push({ node, floor, cut: u.cut, hideIn: u.hide_in ? String(u.hide_in).split(',') : null, mover, fade: 1, goal: 1, shown: 1, meshes: null });
     });
-    list.push({ id: placement.id, placement, tagged, maxFloor: Math.max(maxFloor - 1, 0) });
+    // the top tagged floor is usually the roof; a room zone standing on a higher slab (a roof deck) is a floor too
+    let roomFloor = 0;
+    for (const r of placement.rooms) {
+      _p.set(0, -0.5, 0).applyMatrix4(r.matrix).applyMatrix4(placement.inverse);
+      roomFloor = Math.max(roomFloor, storeyOf(_p.y));
+    }
+    list.push({ id: placement.id, placement, tagged, maxFloor: Math.max(maxFloor - 1, roomFloor, 0) });
   }
 
   let forced;
@@ -60,7 +69,7 @@ export function createBuildings(app) {
         if (t.mover) {
           // The lift cabin belongs to whichever floor it is at.
           t.mover.getWorldPosition(_p).applyMatrix4(b.placement.inverse);
-          floor = Math.min(Math.max(Math.floor((_p.y + 0.5) / STOREY), 0), b.maxFloor);
+          floor = Math.min(storeyOf(_p.y), b.maxFloor);
         }
         const hidden =
           active &&

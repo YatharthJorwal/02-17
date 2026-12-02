@@ -2,8 +2,9 @@
 (docs/CONTRACT.md 8.5).
 
 Neutral base (round head, dot eyes, nose bump, short-sleeved top, trousers, chunky shoes, mitten hands);
-the optional parts (hair, headwear, facial hair, glasses, bindi, sleeves, dupatta, apron, shawl, skirt,
-items) are all in the file and visible; the engine hides what a person does not wear.
+the optional parts (hair, headwear, facial hair, glasses, bindi, sleeves, dupatta, apron, shawl, vest, skirt,
+skirt_sit, items) are all in the file and visible; the engine hides what a person does not wear.
+`skirt_sit` is the skirt as it lies over a sitting lap: the engine shows it instead of `skirt` in `sit` and `sleep`.
 Each named part's origin is its joint; every part has rotation 0 and scale 1 at rest.
 Left/right are the person's own: `_l` parts sit at +X (the person faces Blender -Y).
 
@@ -102,6 +103,35 @@ def part(name, pieces, pivot):
     obj.data.transform(Matrix.Translation(-Vector(pivot)))
     obj.location = pivot
     return obj
+
+
+def lathe(profile, mat, sides=12, phase=0.5):
+    """Rings of (rx, ry, z) from the bottom up, closed at both ends: a bell that may be deeper than it is wide.
+    phase 0.5 puts a flat side, not a corner, on each axis."""
+    bm = bmesh.new()
+    rings = [[bm.verts.new((rx * math.cos((k + phase) * math.tau / sides),
+                            ry * math.sin((k + phase) * math.tau / sides), z)) for k in range(sides)]
+             for rx, ry, z in profile]
+    for a, b in zip(rings, rings[1:]):
+        for k in range(sides):
+            bm.faces.new((a[k], a[(k + 1) % sides], b[(k + 1) % sides], b[k]))
+    bm.faces.new(rings[0][::-1])
+    bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return lib._mesh("p", bm, (0, 0, 0), (0, 0, 0), None, 0, mat, None, {})
+
+
+def drape(outline, mat, bevel=0.035):
+    """Cloth seen from the side: a closed outline of (y, z, half width) points, spanned across X, edges rounded."""
+    bm = bmesh.new()
+    sides = [[bm.verts.new((sx * w, y, z)) for y, z, w in outline] for sx in (-1, 1)]
+    n = len(outline)
+    for k in range(n):
+        bm.faces.new((sides[0][k], sides[0][(k + 1) % n], sides[1][(k + 1) % n], sides[1][k]))
+    bm.faces.new(sides[0][::-1])
+    bm.faces.new(sides[1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return lib._mesh("p", bm, (0, 0, 0), (0, 0, 0), None, bevel, mat, None, {})
 
 
 def build():
@@ -262,15 +292,77 @@ def build():
                          0.14, 0.035, "p_accent")],
         (0, 0, 1.25), "torso")
 
-    add("skirt", [lib.cyl("p", 0.37, 0.70, (0, 0, 0.29), radius_top=0.205, sides=12, bevel=0, mat="p_bottom"),
-                  lib.cyl("p", 0.212, 0.05, (0, 0, 0.95), sides=12, bevel=0, mat="p_bottom")],
+    # a site worker's reflective vest: a shell over the chest (the shirt shows at the collar and the arms), two pale bands
+    add("vest", [B("p", (0.45, 0.30, 0.375), (0, 0, 1.165), mat="p_accent", anchor="center", segments=12, rings=6),
+                 B("p", (0.415, 0.285, 0.25), (0, 0, 1.03), mat="p_accent", anchor="center", segments=12, rings=4),
+                 B("p", (0.43, 0.30, 0.055), (0, 0, 1.06), mat="fur_white", anchor="center", segments=12, rings=4),
+                 B("p", (0.465, 0.315, 0.055), (0, 0, 1.2), mat="fur_white", anchor="center", segments=12, rings=4)],
+        (0, 0, 1.15), "torso")
+
+    # standing skirt: a bell that hugs the hips where the hands hang (they are at x 0.23 to 0.31, z 0.64 to 0.77)
+    # and is deeper front to back lower down, so a striding thigh stays inside it
+    add("skirt", [lathe([(0.365, 0.385, 0.29), (0.30, 0.33, 0.45), (0.228, 0.265, 0.62), (0.22, 0.205, 0.78),
+                         (0.216, 0.168, 0.93), (0.208, 0.152, 0.995)], "p_bottom")],
         (0, 0, 0.62), "hips")
+    # the same cloth on a sitting person (engine pose `sit`: hips dropped, thighs forward 1.5 rad, shins down). In the
+    # hips' frame the thighs then run from (+-0.10, 0, 0.80) to the knees at (+-0.10, -0.37, 0.77), 0.085 thick, and
+    # the shins hang from the knees (0.07 thick; `sleep` swings them 0.1 rad either way). It wraps the seat, lies
+    # over the lap and hangs from the knees to mid shin. The cloth sags between the thighs: two ridges with a round
+    # knee at the end of each, and the hang falls from the knees.
+    add("skirt_sit", [drape([(0.16, 0.70, 0.195), (0.15, 0.99, 0.205), (-0.14, 0.99, 0.205), (-0.19, 0.90, 0.195),
+                             (-0.40, 0.835, 0.195), (-0.485, 0.79, 0.21), (-0.505, 0.55, 0.25),
+                             (-0.25, 0.55, 0.25), (-0.25, 0.685, 0.21)], "p_bottom"),
+                      *[seg((s * 0.10, 0.012, 0.801), (s * 0.10, -0.355, 0.775), 0.105, "p_bottom")
+                        for s in (-1, 1)],
+                      *[lib.blob("p", (0.225, 0.2, 0.23), (s * 0.105, -0.37, 0.772), mat="p_bottom",
+                                 anchor="center", segments=10, rings=6) for s in (-1, 1)]],
+        (0, -0.2, 0.78), "hips")
+
+    # a yellow site helmet: dome, brim with a peak, a ridge over the top (its own colour: a helmet is not the vest)
+    # It rides high: the brim must not hide the eyes from a camera that looks down.
+    add("helmet", [B("p", (0.38, 0.39, 0.29), (0, 0.01, 1.665), mat="auto_yellow", anchor="center", segments=12,
+                     rings=6),
+                   B("p", (0.42, 0.45, 0.045), (0, -0.025, 1.655), mat="auto_yellow", rot=(4, 0, 0),
+                     anchor="center", segments=12, rings=4),
+                   B("p", (0.075, 0.33, 0.07), (0, 0.01, 1.785), mat="auto_yellow", anchor="center", segments=8,
+                     rings=4)],
+        hc, "head")
+    # an iron pan of sand carried on the head, on a coiled cloth pad
+    # (the pad is thick enough to reach a bare head and to sit round the top of the helmet)
+    add("item_tasla", [B("p", (0.22, 0.22, 0.14), (0, 0.005, 1.76), mat="p_accent", anchor="center", segments=10,
+                         rings=4),
+                       lathe([(0.12, 0.12, 1.815), (0.2, 0.2, 1.845), (0.232, 0.232, 1.91),
+                              (0.205, 0.205, 1.913)], "fur_charcoal", sides=10),
+                       B("p", (0.40, 0.40, 0.21), (0, 0.005, 1.90), mat="fur_cream", anchor="center", segments=10,
+                         rings=6)],
+        (0, 0.005, 1.815), "head")
+
+    # long things held in the right hand. They run straight along the hanging forearm, just in front of and outside
+    # the fist, and stand on the ground when the arm hangs: a swing from the shoulder sweeps the ground.
+    sx_, sy_ = rx - 0.022, ry - 0.062
+    add("item_stick", [lib.cyl("p", 0.021, 1.30, (sx_, sy_, 0.02), sides=6, bevel=0, mat="wood_light"),
+                       *[lib.cyl("p", 0.028, 0.03, (sx_, sy_, z), sides=6, bevel=0, mat="wood_dark")
+                         for z in (0.32, 0.86, 1.14)],
+                       lib.cyl("p", 0.027, 0.07, (sx_, sy_, 0.0), sides=6, bevel=0, mat="steel")],
+        (sx_, sy_, rz), "fore_r")
+    twigs = [lib.cyl("p", 0.115, 0.40, (sx_, sy_, -0.02), radius_top=0.035, sides=8, bevel=0, mat="wall_ochre")]
+    for k in range(5):  # a few ribs splaying out of the bundle, so the foot reads as a broom, not a cone
+        a = k * math.tau / 5 + 0.3
+        twigs.append(lib.tube("p", [(sx_ + 0.05 * math.cos(a), sy_ + 0.05 * math.sin(a), 0.22),
+                                    (sx_ + 0.15 * math.cos(a), sy_ + 0.15 * math.sin(a), -0.01)], 0.012, sides=4,
+                              mat="wall_ochre"))
+    add("item_broom", [lib.cyl("p", 0.02, 0.92, (sx_, sy_, 0.30), sides=6, bevel=0, mat="wood_light"),
+                       *twigs,
+                       lib.cyl("p", 0.045, 0.06, (sx_, sy_, 0.325), sides=8, bevel=0, mat="cloth_red")],
+        (sx_, sy_, rz), "fore_r")
     return P
 
 
 OPTIONAL = ["hair_short", "hair_long", "hair_bun", "hair_bald_ring", "cap", "turban", "headscarf", "moustache",
             "beard", "glasses", "bindi", "sleeve_l", "sleeve_r", "item_bag", "item_glass", "item_phone",
-            "dupatta", "apron", "shawl", "skirt"]
+            "dupatta", "apron", "shawl", "skirt",
+            # wave 3
+            "skirt_sit", "helmet", "vest", "item_broom", "item_stick", "item_tasla"]
 
 # preview looks: (worn parts, colours)
 LOOKS = {
@@ -289,7 +381,28 @@ LOOKS = {
                {"p_top": "#2f7d4f", "p_bottom": "#ead9b8", "p_accent": "#f07a1a", "p_hair": "#3a3530"}),
     "girl": (["headscarf", "item_bag"],
              {"p_top": "#7a5ac0", "p_bottom": "#3b3a6e", "p_accent": "#a9d4bd"}),
+    # wave 3
+    "lungi": (["hair_bald_ring", "moustache", "glasses", "shawl", "sleeve_l", "sleeve_r", "skirt"],
+              {"p_top": "#e8dcc0", "p_bottom": "#7d8fb0", "p_accent": "#6b4a32", "p_hair": "#d6d2cc",
+               "p_skin": "#a8714f", "p_shoe": "#5a3d2b"}),
+    "worker": (["hair_short", "helmet", "vest", "item_tasla"],
+               {"p_top": "#8a8f7a", "p_bottom": "#4a4458", "p_accent": "#f07a1a", "p_skin": "#8f5e3e"}),
+    "sweeper": (["headscarf", "sleeve_l", "sleeve_r", "skirt", "item_broom"],
+                {"p_top": "#3f8f6a", "p_bottom": "#3f8f6a", "p_accent": "#e0b040", "p_skin": "#9c6a48"}),
+    "watchman": (["cap", "moustache", "sleeve_l", "sleeve_r", "item_stick"],
+                 {"p_top": "#7a6a4a", "p_bottom": "#5a4e3a", "p_accent": "#5a4e3a", "p_skin": "#a8714f"}),
 }
+
+# The engine's poses (src/life/person.js JOINTS, POSES): named angle -> (node, sign of its X rotation), radians.
+JOINT = {"lean": ("torso", 1), "headPitch": ("head", 1), "shoulderL": ("arm_l", -1), "shoulderR": ("arm_r", -1),
+         "elbowL": ("fore_l", -1), "elbowR": ("fore_r", -1), "hipL": ("leg_l", -1), "hipR": ("leg_r", -1),
+         "kneeL": ("shin_l", 1), "kneeR": ("shin_r", 1)}
+SIT = {"drop": -0.42, "hipL": 1.5, "hipR": 1.5, "kneeL": 1.5, "kneeR": 1.5, "shoulderL": 0.3, "shoulderR": 0.3,
+       "elbowL": 0.5, "elbowR": 0.5}
+SLEEP = {"drop": -0.42, "hipL": 1.5, "hipR": 1.5, "kneeL": 1.4, "kneeR": 1.6, "lean": 0.47, "headPitch": 0.6,
+         "shoulderL": 0.6, "shoulderR": 0.6, "elbowL": 0.8, "elbowR": 0.8}
+STRIDE = {"hipL": 0.45, "hipR": -0.45, "kneeR": 0.6, "shoulderL": -0.35, "shoulderR": 0.35, "elbowL": 0.25,
+          "elbowR": 0.25, "lean": 0.05}  # the walk at its widest
 
 
 def main():
@@ -357,6 +470,45 @@ def main():
                  ("fore_l", -45), ("fore_r", -45)):
         rx(n, d)
     lib.render_preview(prefix + "_sit", views=("iso", "side"))
+    rest()
+
+    def pose(angles):
+        rest()
+        for k, v in angles.items():
+            if k == "drop":
+                objs["hips"].location = (0, 0, HIPS[2] + v)
+            else:
+                objs[JOINT[k][0]].rotation_euler.x = JOINT[k][1] * v
+
+    def seated(look):  # as the engine dresses a sitting person: skirt_sit instead of skirt
+        dress(look)
+        objs["skirt"].hide_render = True
+        objs["skirt_sit"].hide_render = False
+
+    # wave 3: the sitting uncle (the owner's "old man model legs"), asleep, and a sitting saree
+    seated("lungi")
+    pose(SIT)
+    lib.render_preview(prefix + "_sit_uncle", views=("front", "side", "iso"))
+    pose(SLEEP)
+    lib.render_preview(prefix + "_sleep_uncle", views=("side", "iso"))
+    seated("auntie")
+    pose(SIT)
+    lib.render_preview(prefix + "_sit_auntie", views=("iso", "back"))
+    # the standing skirt: hands at rest, and the stride at its widest
+    dress("auntie")
+    rest()
+    lib.render_preview(prefix + "_skirt_stand", views=("front", "side"))
+    pose(STRIDE)
+    lib.render_preview(prefix + "_skirt_walk", views=("iso", "side"))
+    dress("lungi")
+    lib.render_preview(prefix + "_lungi_walk", views=("iso",))
+    rest()
+    for look in ("lungi", "worker", "sweeper", "watchman"):
+        dress(look)
+        lib.render_preview(f"{prefix}_{look}", views=("iso", "front"))
+    dress("sweeper")
+    pose({"lean": 0.35, "shoulderR": 0.45, "shoulderL": 0.3, "elbowL": 0.4})
+    lib.render_preview(prefix + "_sweep", views=("side",))
     rest()
     dress("base")
     for n in OPTIONAL:

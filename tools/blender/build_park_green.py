@@ -90,7 +90,8 @@ def fountain(root):
     water = lib.emit("water", 0.6)
     # basin: stone drum (skirt to -0.6), cream coping ring the cat walks on, a terracotta band
     lib.cyl("basin", 2.0, 0.9, (0, 0, -0.6), sides=24, bevel=0.03, mat="concrete")
-    lib.cyl("band", 2.02, 0.08, (0, 0, 0.1), sides=24, bevel=0.02, mat="terracotta")
+    lib.cyl("basin_skirt", 2.04, 0.7, (0, 0, -0.6), sides=24, bevel=0.02, mat="concrete")  # no air under the band
+    lib.cyl("band", 2.04, 0.08, (0, 0, 0.1), sides=24, bevel=0.02, mat="terracotta")
     ring("coping", 1.7, 2.08, 0.14, (0, 0, 0.3), sides=24, bevel=0.04, mat="cream")
     surf = [lib.cyl("w_basin", 1.72, 0.06, (0, 0, 0.3), sides=24, bevel=0, mat=water)]
     # centre: octagonal pedestal, lower bowl, column, upper bowl
@@ -105,7 +106,7 @@ def fountain(root):
     surf.append(lib.cyl("w_hi", 0.5, 0.04, (0, 0, 2.11), sides=16, bevel=0, mat=water))
     # falling water: chunky strands from the upper bowl into the lower, and from the lower into the basin
     # water pours over each lip as curved sheets with gaps, so the stone shows between them
-    for n, r0, z0, z1, off in ((5, 0.52, 2.15, 1.32, 0.3), (7, 1.02, 1.37, 0.35, 0.0)):
+    for n, r0, z0, z1, off in ((5, 0.52, 2.15, 1.32, 0.3), (7, 1.02, 1.36, 0.35, 0.0)):
         prof = [(r0 - 0.04, z0), (r0 + 0.12, z0 + 0.03), (r0 + 0.22, z0 - 0.12), (r0 + 0.3, z1)]
         for i in range(n):
             a = i * math.tau / n + off
@@ -122,7 +123,7 @@ def fountain(root):
     for i in range(5):
         a = i * math.tau / 5
         jet_parts.append(lib.blob("jet_drop", (0.12, 0.12, 0.16),
-                                  (0.24 * math.cos(a), 0.24 * math.sin(a), 2.62), mat=water, segments=8, rings=5))
+                                  (0.14 * math.cos(a), 0.14 * math.sin(a), 2.62), mat=water, segments=8, rings=5))
     jet = lib.join(jet_parts, "jet")
     set_origin(jet, (0, 0, 2.15))
     glow = lib.join(surf, "glow_water")
@@ -142,7 +143,7 @@ def fountain(root):
 
 def iron_leaf(x0, x1, y, h=1.55):
     """A closed gate leaf from x0 to x1 in the plane y: frame, bars with spear tips."""
-    z0 = 0.06
+    z0 = -0.05  # sunk: the leaves stand 1.5 m out, where the ground has dropped
     w = x1 - x0
     parts = [lib.box("leaf_rail", (w, 0.05, 0.05), ((x0 + x1) / 2, y, z0 + z), bevel=0, mat="paint_trim")
              for z in (0.0, 0.5, h - 0.25)]
@@ -178,7 +179,7 @@ def park_gate(root):
     lib.tube("arch", [(-0.8, 0, 2.15), (-0.45, 0, 2.5), (0, 0, 2.6), (0.45, 0, 2.5), (0.8, 0, 2.15)], 0.045,
              sides=8, smooth=True, mat="paint_trim")
     for x in (-0.95, -0.35, 0.35, 0.95):
-        lib.box("strut", (0.05, 0.05, 0.4), (x, 0, 2.4 if abs(x) > 0.8 else 2.5), bevel=0.01, mat="paint_trim")
+        lib.box("strut", (0.05, 0.05, 0.35 if abs(x) > 0.8 else 0.4), (x, 0, 2.45 if abs(x) > 0.8 else 2.5), bevel=0.01, mat="paint_trim")
     lib.box("board", (2.32, 0.06, 0.6), (0, 0, 2.58), bevel=0.02, mat="paint_trim")
     lib.tube("crest", [(-1.1, 0, 3.18), (-0.5, 0, 3.15), (0, 0, 3.2), (0.5, 0, 3.15), (1.1, 0, 3.18)], 0.025,
              sides=6, smooth=True, mat="paint_trim")
@@ -206,7 +207,7 @@ def park_gate(root):
 def fence(root):
     lib.box("kerb", (3.0, 0.25, 0.85), (0, 0, -0.6), bevel=0.03, mat="cream")
     for sx in (-1, 1):
-        x = sx * 1.45
+        x = sx * 1.44
         lib.box("post", (0.1, 0.1, 1.38), (x, 0, -0.6), bevel=0, mat="paint_trim")
         lib.cone("post_cap", 0.09, 0.12, (x, 0, 0.78), sides=4, bevel=0, mat="auto_yellow", rot=(0, 0, 45))
     for z in (0.34, 0.72):
@@ -225,7 +226,7 @@ def fence(root):
 
 def chhatri(root):
     P = 0.45
-    lib.cyl("plinth", 1.54, P + 0.6, (0, 0, -0.6), sides=16, bevel=0.04, mat="concrete")
+    lib.cyl("plinth", 1.54, P + 0.59, (0, 0, -0.6), sides=16, bevel=0.04, mat="concrete")
     lib.cyl("plinth_lip", 1.6, 0.08, (0, 0, P - 0.08), sides=16, bevel=0.025, mat="cream")
     lib.box("step", (0.9, 0.32, 0.24), (0, -1.62, -0.02), bevel=0.03, mat="concrete")
     for k in range(4):
@@ -288,7 +289,7 @@ def tree_a(root):
 def tree_b(root):
     """Gulmohar: short trunk forking into a wide flat umbrella, red-orange blossom clusters on top, 5 m."""
     lib.tube("trunk", [(0, 0, -0.6), (0, 0, 0.6), (0.1, 0.05, 2.0)], 0.2, sides=6, smooth=True, mat="wood_dark")
-    lib.blob("flare", (0.7, 0.6, 0.32), (0, 0, -0.1), mat="wood_dark", segments=6, rings=4)
+    lib.blob("flare", (0.7, 0.6, 0.32), (0, 0, -0.18), mat="wood_dark", segments=6, rings=4)
     for end in ((1.6, 0.3, 3.4), (-1.5, 0.2, 3.3), (0.2, 1.4, 3.5), (0.1, -1.4, 3.4)):
         lib.tube("branch", [(0.1, 0.05, 1.9), (end[0] * 0.5, end[1] * 0.5, 3.0), (end[0], end[1], end[2] + 0.4)], 0.1, sides=4,
                  mat="wood_dark")
@@ -307,7 +308,7 @@ def tree_b(root):
 
 
 def bush(root):
-    lib.blob("ball", (1.1, 1.1, 1.0), (0, 0, -0.1), mat="leaf_dark", segments=12, rings=8)
+    lib.blob("ball", (1.1, 1.1, 1.0), (0, 0, -0.2), mat="leaf_dark", segments=12, rings=8)
     # lighter clipped lumps half sunk into the upper shoulder, so the top catches the light
     for loc in ((-0.18, -0.2, 0.5), (0.22, -0.05, 0.52), (-0.05, 0.22, 0.54)):
         lib.blob("tuft", (0.55, 0.55, 0.36), loc, mat="leaf_light", segments=6, rings=4)
@@ -327,9 +328,9 @@ def flowerbed(root):
             for i in range(n):
                 t = -length / 2 + (length - 0.1) * (i + 0.5) / n  # lean toward +, stay inside
                 if side == "x":
-                    loc, rot = (t, s * (D / 2 - 0.03), -0.08), (0, 40, 0)
+                    loc, rot = (t, s * (D / 2 - 0.03 + 0.01 * (k % 2)), -0.08), (0, 40, 0)
                 else:
-                    loc, rot = (s * (W / 2 - 0.03), t, -0.08), (-40, 0, 0)
+                    loc, rot = (s * (W / 2 - 0.03 + 0.01 * (k % 2)), t, -0.08), (-40, 0, 0)
                 lib.box("brick", (0.1, 0.06, 0.16) if side == "x" else (0.06, 0.1, 0.16), loc, bevel=0,
                         rot=rot, mat="cream" if k % 2 else "cloth_red")
                 k += 1

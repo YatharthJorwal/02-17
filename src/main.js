@@ -5,6 +5,7 @@ import { createAudio } from './audio/audio.js';
 import { createRig } from './camera/rig.js';
 import { createCat } from './cat/cat.js';
 import { LAYOUT, PLANET_RADIUS } from './content/layout.js';
+import { DOGS } from './content/dogs.js';
 import { PEOPLE } from './content/people.js';
 import { TRAFFIC } from './content/traffic.js';
 import { loadAssets } from './core/assets.js';
@@ -13,6 +14,8 @@ import { createInput } from './core/input.js';
 import { createLoop } from './core/loop.js';
 import { createTweens } from './core/tween.js';
 import { createFlow } from './game/flow.js';
+import { createProps } from './game/props.js';
+import { createDogs } from './life/dogs.js';
 import { createPeople } from './life/people.js';
 import { createTraffic } from './life/traffic.js';
 import { createRender } from './render/pipeline.js';
@@ -37,7 +40,7 @@ async function boot() {
   app.tweens = createTweens();
   app.ui = createUI(app);
 
-  const names = [...new Set([...LAYOUT, ...TRAFFIC.fleet].map((entry) => entry.asset)), 'cat', 'person'];
+  const names = [...new Set([...LAYOUT, ...TRAFFIC.fleet].map((entry) => entry.asset)), 'cat', 'person', ...(DOGS.length ? ['dog'] : [])];
   const [assets] = await Promise.all([
     loadAssets(names, (p) => app.ui.loading.set(p * 0.9)),
     RAPIER.init(),
@@ -62,8 +65,10 @@ async function boot() {
   app.audio = createAudio(app);
   app.traffic = createTraffic(app, TRAFFIC);
   app.people = createPeople(app, PEOPLE);
+  app.dogs = createDogs(app, DOGS);
+  app.props = createProps(app);
 
-  const movers = [...app.traffic.vehicles, ...app.people.list].map((it) => it.root);
+  const movers = [...app.traffic.vehicles, ...app.people.list, ...app.dogs.list].map((it) => it.root);
   const debugLines = query.has('debug') ? addDebugLines(app) : null;
 
   // The moonlight follows the player; from far away (title, the dive) it lights the side we look at.
@@ -86,6 +91,7 @@ async function boot() {
       app.flow?.fixedUpdate(dt);
       app.traffic.fixedUpdate(dt);
       app.people.fixedUpdate(dt);
+      app.props.fixedUpdate(dt);
       app.physics.step(dt);
     },
     onFrame(dt, alpha) {
@@ -97,6 +103,8 @@ async function boot() {
       app.cat.update(dt, alpha);
       app.traffic.update(dt, alpha);
       app.people.update(dt);
+      app.dogs.update(dt);
+      app.props.update(dt);
       app.buildings.update();
       app.interactions.update();
       app.flow?.update();

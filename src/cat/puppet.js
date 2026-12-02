@@ -4,6 +4,7 @@
 const FPS = 12;
 const NAMES = ['body', 'head', 'ear_l', 'ear_r', 'eye_l', 'eye_r', 'tail_1', 'tail_2', 'tail_3', 'tail_4', 'leg_fl', 'leg_fr', 'leg_bl', 'leg_br'];
 const TAIL = ['tail_1', 'tail_2', 'tail_3', 'tail_4'];
+const SIT = 0.6; // radians the body tips back when the cat sits
 
 export function createPuppet(byName) {
   const part = {};
@@ -36,7 +37,7 @@ export function createPuppet(byName) {
       action = { name, t: 0 };
     },
 
-    /** @param {{ speed: number, grounded: boolean, vertical: number, mode: string }} s */
+    /** @param {{ speed: number, grounded: boolean, vertical: number, mode: string }} s  mode 'sit' = sitting on a perch */
     update(dt, s) {
       clock += dt;
       phase += dt * Math.min(s.speed * 5.2, 17);
@@ -68,7 +69,21 @@ export function createPuppet(byName) {
       }
 
       const moving = s.speed > 0.25;
-      if (!s.grounded) {
+      if (s.mode === 'sit') {
+        // On its haunches: rump down, chest up, front legs straight under the chest, back paws tucked beside them,
+        // the tail brought round to the side with a tip that will not keep still.
+        lift('body', -0.055 + Math.sin(t * 1.9) * 0.003);
+        rot('body', -SIT);
+        rot('leg_fl', SIT);
+        rot('leg_fr', SIT);
+        rot('leg_bl', SIT - 1.2);
+        rot('leg_br', SIT - 1.2);
+        rot('tail_1', SIT, 0.7);
+        rot('tail_2', 0, 0.7);
+        rot('tail_3', 0, 0.7);
+        rot('tail_4', 0, 0.6 + Math.sin(t * 1.1) * 0.25);
+        headX += SIT; // the head stays level on the raised chest
+      } else if (!s.grounded) {
         // Jump: reach forward going up, reach down coming back.
         const k = Math.max(-1, Math.min(1, s.vertical / 4));
         lift('body');

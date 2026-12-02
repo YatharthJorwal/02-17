@@ -42,6 +42,16 @@ export const THOUGHTS = {
   bell: ['Loud. I meant to do that.', 'One ring. Somebody up there owes me fish.'],
   keyboard: ['Warm. I live here now.'],
   nap: ['Five minutes.'],
+  pool: [
+    'A whole room of water, outdoors, on purpose. Rich people are strange.',
+    'It glows. It is still water. I am not fooled.',
+    'Somebody pays to keep this wet. I would pay to keep it far away.',
+  ],
+  milk: ['Milk. On the ground. Free. This is the best night of my life.', 'I did not knock that over. I was simply nearby, and grateful.'],
+  // the keys below wait for the code that says them once (see docs/progress/cast.md, "Needs from others")
+  hoist_first: ['A cage on a string. Up we go. I have made worse choices.', 'The builders ride this. The builders are brave, or tired.'],
+  villa_first: ['Glass walls, stone floors, nobody home. I will allow it.', 'So this is where the money sleeps.'],
+  perch_first: ['A good seat. I have claimed it.', 'From up here everybody is beneath me. As it should be.'],
 };
 
 // The keyboard easter egg (game/easteregg.js). The monitor shows his terminal prompt.

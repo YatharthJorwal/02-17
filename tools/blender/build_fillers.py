@@ -90,7 +90,7 @@ def door(x0, x1, z0, h, leaf="wood_light", lock=True):
     add(lib.blob("knob", (0.06, 0.06, 0.06), (x1 - 0.12, y - 0.07, z0 + 1.0), mat="steel", anchor="center",
                  segments=8, rings=6))
     if lock:
-        bx(x1 - 0.17, x1 - 0.07, y - 0.1, y - 0.04, z0 + 0.86, z0 + 0.96, "auto_yellow", 0.012)
+        bx(x1 - 0.17, x1 - 0.07, y - 0.1, y - 0.035, z0 + 0.86, z0 + 0.96, "auto_yellow", 0.012)
 
 
 def plinth(x0, x1, y0, y1, top=0.10):
@@ -144,7 +144,8 @@ def dish(x, y, z, yaw=-20):
                  segments=12, rings=6))
     add(lib.blob("lnb", (0.08, 0.1, 0.08), (x + 0.1, y - 0.5, z + 0.68), mat="plastic_black", anchor="center",
                  segments=6, rings=4))
-    add(lib.tube("dish_arm", [(x, y - 0.15, z + 0.56), (x + 0.1, y - 0.47, z + 0.67)], 0.015, mat="steel"))
+    add(lib.tube("dish_arm", [(x, y - 0.12, z + 0.6), (x + 0.1, y - 0.47, z + 0.67)], 0.015, mat="steel"))
+    add(lib.tube("dish_stub", [(x, y, z + 0.45), (x, y - 0.12, z + 0.6)], 0.025, mat="steel"))  # pole to dish
 
 
 def clothesline(xa, xb, y, z, clothes):
@@ -173,10 +174,10 @@ def coop(x, y, z):
     add(lib.box("coop_roof", (1.3, 1.0, 0.05), (x, y, z + 1.22), rot=(-10, 0, 0), anchor="center", mat="tin",
                 bevel=0.015))
     for dx, yaw in ((-0.25, 30), (0.2, -60)):
-        add(lib.blob("pigeon", (0.14, 0.24, 0.13), (x + dx, y, z + 1.32), rot=(0, 0, yaw), mat="slate",
+        add(lib.blob("pigeon", (0.14, 0.24, 0.13), (x + dx, y, z + 1.25), rot=(0, 0, yaw), mat="slate",
                      segments=8, rings=6))
         add(lib.blob("pigeon_head", (0.08, 0.08, 0.08), (x + dx + 0.05 * math.sin(math.radians(-yaw)),
-                                                         y - 0.1 * math.cos(math.radians(yaw)), z + 1.43),
+                                                         y - 0.1 * math.cos(math.radians(yaw)), z + 1.36),
                      mat="slate", anchor="center", segments=8, rings=4))
 
 
@@ -199,7 +200,7 @@ def crates(x, y, z):
     for dx, dy, lv, m in ((0, 0, 0, "cloth_red"), (0.52, 0.05, 0, "auto_yellow"), (0.02, 0.02, 1, "tarp_blue"),
                           (0.26, -0.5, 0, "wood_light"), (0.5, 0.0, 1, "cloth_red"), (0.1, 0.0, 2, "auto_yellow")):
         cx, cy, cz = x + dx, y + dy, z + lv * 0.36
-        bx(cx - 0.25, cx + 0.25, cy - 0.2, cy + 0.2, cz, cz + 0.34, m, 0.03)
+        bx(cx - 0.25, cx + 0.25, cy - 0.2, cy + 0.2, cz, cz + 0.37, m, 0.03)
         bx(cx - 0.18, cx + 0.18, cy - 0.205, cy - 0.2, cz + 0.2, cz + 0.27, "plastic_black", 0.005)  # hand hole
 
 
@@ -224,13 +225,13 @@ def shutter(x0, x1, z0, z1, m="tin"):
     for i in range(n):
         z = z0 + 0.16 + i * 0.16
         bx(x0 + 0.02, x1 - 0.02, y - 0.065, y - 0.05, z, z + 0.025, "steel", 0)
-    for a, b in ((x0 - 0.06, x0 + 0.01), (x1 - 0.01, x1 + 0.06)):
+    for a, b in ((x0 - 0.06, x0), (x1, x1 + 0.06)):
         bx(a, b, y - 0.09, y, z0, z1, "steel", 0.01)
     bx(x0 - 0.08, x1 + 0.08, y - 0.24, y, z1, z1 + 0.22, m, 0.04)
     bx(x0, x1, y - 0.1, y, z0, z0 + 0.08, "steel", 0.01)
     xc = (x0 + x1) / 2
     for dx in (-0.4, 0.4):  # pull handles
-        bx(xc + dx - 0.07, xc + dx + 0.07, y - 0.13, y - 0.08, z0 + 0.1, z0 + 0.13, "steel", 0.008)
+        bx(xc + dx - 0.07, xc + dx + 0.07, y - 0.13, y - 0.08, z0 + 0.06, z0 + 0.13, "steel", 0.008)
     bx(xc - 0.08, xc + 0.08, y - 0.17, y - 0.1, z0 + 0.04, z0 + 0.2, "auto_yellow", 0.015)
     add(lib.tube("shackle", [(xc - 0.04, y - 0.135, z0 + 0.2), (xc - 0.04, y - 0.135, z0 + 0.26),
                              (xc + 0.04, y - 0.135, z0 + 0.26), (xc + 0.04, y - 0.135, z0 + 0.2)], 0.012, mat="steel"))
@@ -243,13 +244,13 @@ def board(sign_id, xc, zc, w, h, frame, d=0.08):
     if d > 0.02:  # brackets back to the wall
         for dx in (-w / 2 + 0.2, w / 2 - 0.2):
             bx(xc + dx - 0.03, xc + dx + 0.03, y - d, y, zc - 0.03, zc + 0.03, "steel", 0.008)
-    lib.sign(sign_id, (w, h), (xc, y - d - 0.062, zc), mat="cream")
+    lib.sign(sign_id, (w, h), (xc, y - d - 0.066, zc), mat="cream")
 
 
 def bulb(lid, x, y, z, arm_from=None):
     """Bare bulb under a tin cap, its light pool (radius 3). arm_from: wall point of a bracket."""
     if arm_from:
-        add(lib.tube("bulb_arm", [arm_from, (arm_from[0], arm_from[1], z + 0.2), (x, y, z + 0.2)], 0.018,
+        add(lib.tube("bulb_arm", [arm_from, (arm_from[0], arm_from[1], z + 0.12), (x, y, z + 0.12)], 0.018,
                      mat="steel"))
     add(lib.cone("bulb_cap", 0.1, 0.08, (x, y, z + 0.08), mat="tin", sides=10))
     add(lib.blob("bulb", (0.12, 0.12, 0.14), (x, y, z), mat=GLOW, anchor="center", segments=10, rings=6))
@@ -262,7 +263,7 @@ def plant_pot(x, y, z, s, m):
 
 
 def downpipe(x, y, z1):
-    add(lib.tube("downpipe", [(x, y, -0.3), (x, y, z1), (x, y, z1 + 0.35)], 0.05, sides=8, mat="cream"))
+    add(lib.tube("downpipe", [(x, y, -0.5), (x, y, z1), (x, y, z1 + 0.35)], 0.05, sides=8, mat="cream"))
 
 
 # ---------------------------------------------------------------- the five buildings
@@ -281,7 +282,7 @@ def build_a():
 
     # front yard: paving, boundary wall with coping, two gate pillars, a closed steel gate
     bx(-3.5, 3.5, -3.5, -2.1, -1.0, 0.0, "slate", 0.04)
-    bx(-3.3, 3.3, -3.3, -2.1, -0.05, 0.02, "concrete", 0)
+    bx(-3.3, 3.3, -3.3, -2.0, -0.05, 0.02, "concrete", 0)
     for a0, a1, b0, b1 in ((-3.5, -0.2, -3.5, -3.3), (2.2, 3.5, -3.5, -3.3), (-3.5, -3.3, -3.3, -2.1),
                            (3.3, 3.5, -3.3, -2.1)):
         bx(a0, a1, b0, b1, 0.0, 1.0, W)
@@ -299,7 +300,7 @@ def build_a():
     bx(0.97, 1.03, -3.44, -3.36, 0.06, 1.23, "auto_green", 0.01)  # the meeting stiles
     bx(1.04, 1.12, -3.48, -3.43, 0.7, 0.8, "auto_yellow", 0.012)  # padlock on the latch
     bx(1.62, 2.18, -3.575, -3.55, 0.93, 1.25, "auto_yellow", 0.006)
-    lib.sign("house_1", (0.5, 0.25), (1.9, -3.577, 1.09), mat="cream")
+    lib.sign("house_1", (0.5, 0.25), (1.9, -3.581, 1.09), mat="cream")
 
     # front door and ground window
     door(0.45, 1.35, 0.10, 2.1, "auto_green")
@@ -434,8 +435,7 @@ def build_d():
     bx(-2.4, 2.4, -1.9, 3.4, 0.10, 3.0, W)  # ground floor, set back behind the verandah
     faces(-2.4, 2.4, -1.9, 3.4)
     band(-2.4, 2.4, -1.9, 3.4, "navy")
-    bx(-2.4, 2.4, -1.9, -1.0, 0.08, 0.115, "terracotta", 0.005)
-    bx(-2.4, 2.4, -3.0, -1.9, 0.08, 0.115, "terracotta", 0.005)  # red-oxide verandah floor
+    bx(-2.4, 2.4, -3.0, -1.85, 0.08, 0.115, "terracotta", 0.005)  # red-oxide verandah floor
     door(-0.45, 0.45, 0.10, 2.1, "wood_light")
     window("s", 1.4, 1.0, 0.8, 1.1, True, 0)
     plant_pot(-1.5, -2.3, 0.115, 1.1, "leaf_dark")
@@ -535,7 +535,7 @@ def build_e():
         add(lib.blob("leaves", (s, s, s * 0.8), (2.6 + dx, 0.6 + dy, dz), mat="leaf_dark" if s > 1.2 else "leaf_light",
                      segments=10, rings=6))
     bx(1.67, 2.13, -3.22, -3.2, 1.45, 1.75, "auto_yellow", 0.006)
-    lib.sign("house_3", (0.42, 0.26), (1.9, -3.222, 1.6), mat="cream")
+    lib.sign("house_3", (0.42, 0.26), (1.9, -3.227, 1.6), mat="cream")
 
     # a bicycle parked against the courtyard wall, front wheel turned
     by, r = -3.36, 0.31
@@ -555,6 +555,9 @@ def build_e():
     add(lib.blob("chainring", (0.16, 0.03, 0.16), (2.55, by - 0.04, r), mat="steel", anchor="center", segments=8,
                  rings=4))
     bx(3.1, 3.45, by - 0.14, by + 0.14, 0.92, 1.12, "steel", 0.02)  # carrier basket on the front
+    add(lib.tube("basket_stay", [(3.2, by, r), (3.2, by, 0.95)], 0.02, sides=6, mat="steel"))
+    add(lib.tube("seat_post", [(2.45, by, 0.8), (2.45, by, 0.9)], 0.022, sides=6, mat="steel"))
+    bx(1.82, 3.5, -3.55, -3.2, -0.6, 0.0, "concrete", 0.02)  # the pavement slab the bicycle stands on
 
     window("n", -2.5, 1.2, 0.8, 1.1, False, 0.12)
     window("n", -0.2, 1.2, 0.8, 1.1, True, 0.12)

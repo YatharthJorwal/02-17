@@ -1,7 +1,13 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { createWalker } from '../src/cat/walker.js';
 import { PLANET_RADIUS } from '../src/content/layout.js';
 import { TRAFFIC } from '../src/content/traffic.js';
 import { createFleet, IDM, lanePose, project, roadFrame } from '../src/life/fleet.js';
+import { createTraffic } from '../src/life/traffic.js';
+import { createGravityField } from '../src/world/gravity.js';
+import { createPhysics } from '../src/world/physics.js';
 
 const DT = 1 / 60;
 const R = PLANET_RADIUS;
@@ -105,6 +111,18 @@ describe('traffic fleet', () => {
     expect(car.v).toBeGreaterThan(v * 0.95);
   });
 
+  it('drives on with the cat riding on it; the car behind still stops for the cat', () => {
+    const f = oneLane([{ lon: 0 }, { lon: 25 }]);
+    const [behind, carrier] = f.vehicles;
+    for (let t = 0; t < 10; t += DT) f.step(DT);
+    for (let t = 0; t < 6; t += DT) f.step(DT, [onLane0(carrier.s, { height: 1.6, cat: true, rider: carrier.id })]);
+    expect(carrier.v).toBeGreaterThan(carrier.v0 * 0.95);
+    expect(behind.v).toBeLessThan(carrier.v * 0.95); // braking for the cat ahead: alone it would hold v0
+    // the same cat, not riding: the carrier stops dead
+    for (let t = 0; t < 3; t += DT) f.step(DT, [onLane0(carrier.s, { height: 1.6, cat: true })]);
+    expect(carrier.v).toBe(0);
+  });
+
   it('positions wrap round the circumference', () => {
     const f = oneLane([{ lon: 350 }]);
     const car = f.vehicles[0];
@@ -136,11 +154,37 @@ describe('traffic fleet', () => {
       const p = project(frame, R, up.map((x) => x * R));
       expect(((((lane.dir * p.u - s) % (2 * Math.PI * R)) + 2 * Math.PI * R) % (2 * Math.PI * R))).toBeCloseTo(0, 6);
       expect(p.lateral).toBeCloseTo(lane.offset, 6);
-      // right = up x forward points toward the centre line: driving on the left
-      const right = [up[1] * forward[2] - up[2] * forward[1], up[2] * forward[0] - up[0] * forward[2], up[0] * forward[1] - up[1] * forward[0]];
+      // the driver's right (forward x up) points toward the centre line: driving on the left
+      const right = [forward[1] * up[2] - forward[2] * up[1], forward[2] * up[0] - forward[0] * up[2], forward[0] * up[1] - forward[1] * up[0]];
       expect(Math.sign(right[1])).toBe(-Math.sign(lane.offset));
     }
     // At longitude 0 eastbound faces +X.
     expect(lanePose(frame, R, LANES[0], 0).forward[0]).toBeCloseTo(1, 6);
   });
 });
+
+describe('traffic shell', () => {
+  it('carries the cat standing on a moving car, which drives on', async () => {
+    await RAPIER.init();
+    const field = createGravityField({ radius: PLANET_RADIUS });
+    const physics = createPhysics({ RAPIER, field });
+    const app = { RAPIER, field, physics, assets: { has: () => false }, render: { adopt() {} }, scene: { add() {} }, events: { emit() {} } };
+    const traffic = createTraffic(app, { ...TRAFFIC, fleet: [{ id: 'solo', asset: 'box', lane: 0, lon: 0 }] }); // the 1.2 m placeholder box
+    const car = traffic.vehicles[0];
+    physics.step();
+    const walker = createWalker(RAPIER, physics.world, { field, position: car.root.localToWorld(new Vector3(0, 1.4, 0)) });
+    app.cat = { walker };
+    for (let t = 0; t < 4; t += DT) {
+      walker.update(DT, new Vector3());
+      traffic.fixedUpdate(DT);
+      physics.step();
+      traffic.update(DT, 0.3); // the render frame draws the car behind its last step: the carry must not use that pose
+    }
+    expect(car.car.s).toBeGreaterThan(5); // it did not stop for the cat on its roof
+    const on = car.root.worldToLocal(walker.position.clone());
+    expect(walker.grounded).toBe(true);
+    expect(Math.hypot(on.x, on.z)).toBeLessThan(0.1); // still where it sat
+    expect(on.y).toBeCloseTo(1.2 + walker.radius + walker.params.offset, 1);
+  });
+});
+

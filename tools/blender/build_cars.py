@@ -42,38 +42,75 @@ def set_origin(obj, c):
 
 
 def wheel(name, x, y, r, w, hub="steel"):
-    """Tyre + hub cap with a bar and one bolt on the outer face, so the spin reads. Origin at the centre, axle X."""
+    """Tyre + hub cap with a bar and one bolt on the outer face, so the spin reads. Origin at the centre, axle X.
+    Sunk by d^2/56 (d from the origin) so the tyre touches the ground of the R = 28 planet, not the flat plane."""
     out = 1 if x >= 0 else -1
+    cz = r - (x * x + y * y) / 56
     parts = [
-        lib.cyl("tyre", r, w, (x, y, r), rot=(0, 90, 0), sides=16, bevel=0.05, mat="plastic_black", anchor="center"),
-        lib.cyl("hub", r * 0.55, w + 0.03, (x, y, r), rot=(0, 90, 0), sides=10, bevel=0.02, mat=hub,
+        lib.cyl("tyre", r, w, (x, y, cz), rot=(0, 90, 0), sides=16, bevel=0.05, mat="plastic_black", anchor="center"),
+        lib.cyl("hub", r * 0.55, w + 0.03, (x, y, cz), rot=(0, 90, 0), sides=10, bevel=0.02, mat=hub,
                 anchor="center"),
-        lib.box("hub_bar", (0.03, r * 0.95, r * 0.2), (x + out * (w / 2 + 0.02), y, r), bevel=0.01,
+        lib.box("hub_bar", (0.03, r * 0.95, r * 0.2), (x + out * (w / 2 + 0.02), y, cz), bevel=0.01,
                 mat="plastic_black", anchor="center"),
-        lib.blob("hub_bolt", (0.05, r * 0.22, r * 0.22), (x + out * (w / 2 + 0.025), y, r + r * 0.32),
+        lib.blob("hub_bolt", (0.05, r * 0.22, r * 0.22), (x + out * (w / 2 + 0.025), y, cz + r * 0.32),
                  mat="cloth_red", anchor="center", segments=8, rings=5),
     ]
-    return set_origin(lib.join(parts, name), (x, y, r))
+    return set_origin(lib.join(parts, name), (x, y, cz))
 
 
 def glow(name, parts):
     return lib.join(parts, name)
 
 
-def finish_car(name, length, bonnet_z, cab, roof_top):
-    """Join the static meshes into body, add the colliders and the head light mark, previews, export.
-    cab = (y0, y1, width, z0): the cabin box for col_roof."""
+def col(name, y0, y1, top, w, z0=0.0, x=0.0):
+    """Collider box spanning y0..y1 (Blender), from z0 up to top, w wide."""
+    return lib.collider_box(name, (w, y1 - y0, top - z0), (x, (y0 + y1) / 2, z0))
+
+
+def slope(name, a, b, w, thick=0.1):
+    """Collider slab whose top face runs from (y, z) a to b. Keep it under 35 degrees (the walker stands on that) or
+    over 50 (it slides off): in between the cat hangs on it, not grounded and unable to jump."""
+    (y0, z0), (y1, z1) = a, b
+    ang = math.atan2(z1 - z0, y1 - y0)
+    c = ((y0 + y1) / 2 + math.sin(ang) * thick / 2, (z0 + z1) / 2 - math.cos(ang) * thick / 2)
+    return lib.collider_box(name, (w, math.hypot(y1 - y0, z1 - z0), thick), (0, c[0], c[1]),
+                            rot=(math.degrees(ang), 0, 0), anchor="center")
+
+
+def col_preview(prefix, views=("iso",), **kw):
+    """The col_ boxes drawn as magenta wireframe over the model: <prefix>_<view>.png. Temporary objects only."""
+    wire = bpy.data.materials.new("_wire")
+    wire.diffuse_color = (1.0, 0.05, 0.6, 1.0)
+    tmp = []
+    for o in [o for o in bpy.context.scene.objects if o.name.startswith("col_")]:
+        c = bpy.data.objects.new("_wire", o.data.copy())
+        c.data.materials.append(wire)
+        bpy.context.scene.collection.objects.link(c)
+        c.matrix_world = o.matrix_world.copy()
+        c.modifiers.new("w", "WIREFRAME").thickness = 0.015
+        tmp.append(c)
+    sh = bpy.context.scene.display.shading
+    sh.show_xray, sh.xray_alpha = True, 0.55  # see the boxes through the body
+    lib.render_preview(prefix, views=views, **kw)
+    sh.show_xray = False
+    for c in tmp:
+        me = c.data
+        bpy.data.objects.remove(c)
+        bpy.data.meshes.remove(me)
+    bpy.data.materials.remove(wire)
+
+
+def finish_car(name):
+    """Join the static meshes into body, add the head light mark, previews, export. The builder made the col_ boxes:
+    a few that follow the silhouette (bumpers, bonnet, windscreen, roof, boot) so the cat can walk the whole top."""
     root = bpy.data.objects[name]
     static = [o for o in root.children if o.type == "MESH" and not o.name.startswith(lib.PREFIXES)
               and not o.name.startswith("wheel_")]
     lib.join(static, "body")
-    width = max(abs(v.co.x) for v in bpy.data.objects["body"].data.vertices) * 2
-    lib.collider_box("body", (min(width, 1.5), length - 0.1, bonnet_z), (0, 0, 0))
-    y0, y1, w, z0 = cab
-    lib.collider_box("roof", (w, y1 - y0, roof_top - z0), (0, (y0 + y1) / 2, z0))
     front = min(v.co.y for v in bpy.data.objects["body"].data.vertices)
     lib.light("head", (0, front - 2.2, 0.5), "#ffe9b0", radius=4.0, intensity=1.0)
     lib.render_preview(PREV + name, views=("iso", "side", "top", "front", "back"))
+    col_preview(PREV + name + "_cols", views=("iso", "side"))
     lib.finish(name, previews=False)
 
 
@@ -95,7 +132,7 @@ def build_a():
     for sx in (-1, 1):
         x = sx * 0.64
         lib.tube("pillar_a", [(x, -0.8, 0.88), (x, -0.32, 1.38)], 0.05, mat="paint_body")
-        lib.tube("pillar_b", [(x, 0.42, 0.88), (x, 0.42, 1.38)], 0.05, mat="paint_body")
+        lib.tube("pillar_b", [(x, 0.42, 0.86), (x, 0.42, 1.38)], 0.05, mat="paint_body")
         lib.tube("pillar_c", [(x, 1.28, 1.38), (x, 1.57, 0.88)], 0.07, mat="paint_body")
         lib.blob("mirror", (0.14, 0.1, 0.1), (sx * 0.74, -0.62, 0.92), mat="paint_body", anchor="center",
                  segments=8, rings=5)
@@ -103,11 +140,12 @@ def build_a():
     lib.tube("pillar_rear", [(-0.64, 1.57, 0.88), (0.64, 1.57, 0.88)], 0.05, mat="paint_body")
     # thick bumpers and a side rub strip in grey plastic
     lib.box("bumper", (1.5, 0.18, 0.22), (0, -1.56, 0.2), bevel=0.06, mat="slate")
-    lib.box("bumper", (1.5, 0.18, 0.22), (0, 1.56, 0.2), bevel=0.06, mat="slate")
+    lib.box("bumper", (1.5, 0.3, 0.24), (0, 1.66, 0.2), bevel=0.06, mat="slate")
+    lib.box("bumper_step", (0.9, 0.2, 0.025), (0, 1.72, 0.44), bevel=0.01, mat="plastic_black")
     lib.box("rub", (1.47, 1.1, 0.07), (0, 0, 0.5), bevel=0.03, mat="slate")
     lib.box("grille", (0.56, 0.06, 0.14), (0, -1.6, 0.47), bevel=0.03, mat="plastic_black")
     plate(-1.655, 0.21, "cream")
-    plate(1.655, 0.21, "cream", back=True)
+    plate(1.815, 0.3, "cream", back=True)
     glow("glow_head", [lib.blob("hl", (0.3, 0.12, 0.2), (sx * 0.47, -1.585, 0.66), mat="lamp_warm",
                                  anchor="center", segments=10, rings=6) for sx in (-1, 1)])
     glow("glow_tail", [lib.box("tl", (0.16, 0.08, 0.26), (sx * 0.6, 1.6, 0.55), bevel=0.03, mat="lamp_red")
@@ -121,7 +159,16 @@ def build_a():
     for sx in (-1, 1):
         for sy in (-1, 1):
             wheel(f"wheel_{'f' if sy < 0 else 'b'}{'l' if sx < 0 else 'r'}", sx * 0.62, sy * 1.05, r, 0.24)
-    finish_car("car_a", L, 0.9, (-0.6, 1.4, 1.3, 0.9), 1.45)
+    col("bumper_f", -1.665, -1.6, 0.42, 1.5)
+    col("nose", -1.6, -1.5, 0.74, 1.4)
+    col("bonnet", -1.5, -0.78, 0.88, 1.44)
+    col("body", -0.78, 1.55, 0.88, 1.44)
+    col("tail", 1.55, 1.63, 0.8, 1.4)
+    col("bumper_b", 1.63, 1.81, 0.465, 1.5)
+    slope("windscreen", (-0.74, 0.86), (-0.32, 1.4), 1.3)  # 52 degrees: steeper than the glass, see slope()
+    col("roof", -0.32, 1.3, 1.45, 1.36, z0=0.88)
+    slope("hatch", (1.3, 1.36), (1.58, 0.86), 1.3)
+    finish_car("car_a")
 
 
 # ---------------------------------------------------------------- car_b: old boxy sedan, 3.9 x 1.55 x 1.4
@@ -138,7 +185,7 @@ def build_b():
     for sx in (-1, 1):
         x = sx * 0.68
         lib.tube("pillar_a", [(x, -0.76, 0.85), (x, -0.46, 1.24)], 0.045, mat="paint_body")
-        lib.tube("pillar_b", [(x, 0.14, 0.85), (x, 0.14, 1.24)], 0.05, mat="paint_body")
+        lib.tube("pillar_b", [(x, 0.14, 0.85), (x, 0.14, 1.23)], 0.05, mat="paint_body")
         lib.tube("pillar_c", [(x, 0.72, 1.24), (x, 1.02, 0.85)], 0.06, mat="paint_body")
         lib.tube("mirror_stalk", [(sx * 0.72, -0.6, 0.9), (sx * 0.82, -0.62, 1.0)], 0.015, mat="chrome")
         lib.blob("mirror", (0.08, 0.06, 0.1), (sx * 0.84, -0.62, 1.02), mat="chrome", anchor="center",
@@ -179,14 +226,20 @@ def build_b():
     plate(-1.975, 0.24, "cream")
     plate(1.975, 0.24, "cream", back=True)
     # marigold garland swung across the grille
-    for i, p in enumerate(lib.sag((-0.45, -1.95, 0.68), (0.45, -1.95, 0.68), 0.14, n=10)):
+    for i, p in enumerate(lib.sag((-0.5, -1.95, 0.68), (0.5, -1.95, 0.68), 0.14, n=10)):
         lib.blob("flower", (0.07, 0.07, 0.07), p, mat="cloth_red" if i % 3 == 1 else "marigold",
                  anchor="center", segments=8, rings=5)
     for sx in (-1, 1):
         for sy in (-1, 1):
             wheel(f"wheel_{'f' if sy < 0 else 'b'}{'l' if sx < 0 else 'r'}", sx * 0.64, sy * 1.25, r, 0.22,
                   hub="chrome")
-    finish_car("car_b", L, 0.85, (-0.6, 0.85, 1.36, 0.85), 1.29)
+    col("bumper_f", -1.97, -1.86, 0.42, 1.58)
+    col("body", -1.86, 1.86, 0.85, 1.48)
+    col("bumper_b", 1.86, 1.97, 0.42, 1.58)
+    slope("windscreen", (-0.78, 0.84), (-0.46, 1.3), 1.36)
+    col("roof", -0.46, 0.72, 1.37, 1.36, z0=0.85)
+    slope("rear_window", (0.72, 1.3), (1.04, 0.84), 1.36)
+    finish_car("car_b")
 
 
 # ---------------------------------------------------------------- car_c: three-wheeled goods tempo, 3.2 x 1.4 x 1.7
@@ -197,13 +250,14 @@ def build_c():
     pts = [(-1.6, 0.62), (-1.6, 1.0), (-1.56, 1.45), (-1.44, 1.63), (-1.18, 1.7), (-0.55, 1.7), (-0.55, 0.62)]
     side("cab", pts, 1.3, "paint_body", bevel=0.07)
     for sx in (-1, 1):
-        lib.box("step", (0.14, 0.5, 0.06), (sx * 0.6, -0.95, 0.5), bevel=0.02, mat="plastic_black")
+        lib.box("step", (0.22, 0.5, 0.06), (sx * 0.74, -0.95, 0.5), bevel=0.02, mat="plastic_black")
+        lib.box("step_bracket", (0.05, 0.05, 0.28), (sx * 0.68, -0.95, 0.4), bevel=0.01, mat="steel")
     lib.box("windscreen", (1.08, 0.05, 0.42), (0, -1.6, 1.03), rot=(-6, 0, 0), bevel=0.02, mat="glass")
     side("cab_glass", [(-1.5, 1.06), (-1.47, 1.42), (-1.36, 1.56), (-0.68, 1.56), (-0.68, 1.06)], 1.33, "glass",
          bevel=0.02)
     lib.box("visor", (1.2, 0.12, 0.05), (0, -1.6, 1.5), bevel=0.02, mat="plastic_black")
     lib.box("cab_stripe", (1.33, 1.08, 0.06), (0, -1.07, 0.86), bevel=0.02, mat="cream")
-    lib.box("bumper", (1.34, 0.14, 0.18), (0, -1.58, 0.5), bevel=0.05, mat="plastic_black")
+    lib.box("bumper", (1.34, 0.26, 0.16), (0, -1.68, 0.5), bevel=0.05, mat="plastic_black")
     heads = []
     for sx in (-1, 1):
         lib.cyl("lamp_rim", 0.12, 0.06, (sx * 0.43, -1.605, 0.74), rot=(90, 0, 0), sides=14, bevel=0.02,
@@ -212,9 +266,10 @@ def build_c():
                              mat="lamp_warm", anchor="center"))
         lib.blob("mirror", (0.08, 0.06, 0.14), (sx * 0.74, -1.45, 1.2), mat="plastic_black", anchor="center",
                  segments=8, rings=5)
+        lib.tube("mirror_stalk", [(sx * 0.63, -1.4, 1.2), (sx * 0.72, -1.45, 1.2)], 0.015, mat="steel")
         lib.box("handle", (0.03, 0.12, 0.04), (sx * 0.655, -0.8, 0.98), bevel=0.01, mat="plastic_black")
     glow("glow_head", heads)
-    plate(-1.655, 0.59, "auto_yellow")
+    plate(-1.815, 0.58, "auto_yellow")
     # load bed: chassis, wooden floor, painted side boards, a taller head board behind the cab
     lib.box("chassis", (0.9, 2.15, 0.16), (0, 0.5, 0.42), bevel=0.03, mat="plastic_black")
     lib.box("bed_floor", (1.4, 2.12, 0.08), (0, 0.52, 0.62), bevel=0.02, mat="wood_light")
@@ -225,6 +280,10 @@ def build_c():
     lib.box("head_board", (1.4, 0.07, 0.75), (0, -0.5, 0.7), bevel=0.02, mat="paint_body")
     lib.box("tailgate", (1.4, 0.07, 0.4), (0, 1.55, 0.7), bevel=0.02, mat="paint_body")
     lib.box("tail_rail", (1.42, 0.09, 0.06), (0, 1.55, 1.08), bevel=0.02, mat="wood_dark")
+    # footboard under the tailgate, on two brackets off the chassis
+    lib.box("rear_step", (1.1, 0.24, 0.06), (0, 1.72, 0.5), bevel=0.02, mat="plastic_black")
+    for sx in (-1, 1):
+        lib.tube("step_bracket", [(sx * 0.4, 1.5, 0.46), (sx * 0.4, 1.76, 0.52)], 0.025, mat="steel")
     # sacks: two rows under a blue tarpaulin roped down, three loose at the back, one standing
     lib.blob("tarp", (1.36, 1.1, 0.62), (0, -0.0, 0.62), mat="tarp_blue", segments=14, rings=8)
     for y in (-0.25, 0.2):
@@ -249,7 +308,19 @@ def build_c():
     wheel("wheel_f", 0, -1.12, r, 0.2)
     for sx in (-1, 1):
         wheel(f"wheel_b{'l' if sx < 0 else 'r'}", sx * 0.58, 1.0, r, 0.2)
-    finish_car("car_c", L, 1.1, (-1.6, -0.55, 1.3, 1.1), 1.7)
+    col("bumper_f", -1.81, -1.6, 0.66, 1.34)
+    col("nose", -1.6, -1.44, 1.5, 1.3)
+    col("cab", -1.44, -0.55, 1.7, 1.3)
+    for sx, s in ((-1, "l"), (1, "r")):
+        col("step_" + s, -1.2, -0.7, 0.56, 0.22, z0=0.4, x=sx * 0.74)
+        col("board_" + s, -0.46, 1.59, 1.14, 0.09, x=sx * 0.665)
+    col("head_board", -0.55, -0.46, 1.45, 1.4)
+    col("bed", -0.46, 1.51, 1.0, 1.24)
+    col("tailgate", 1.51, 1.59, 1.14, 1.42)
+    col("tarp", -0.46, 0.5, 1.2, 1.2, z0=0.9)
+    col("sack", 1.09, 1.41, 1.2, 0.38, z0=0.9, x=0.35)
+    col("rear_step", 1.59, 1.84, 0.56, 1.1, z0=0.4)
+    finish_car("car_c")
 
 
 BUILDERS = {"a": build_a, "b": build_b, "c": build_c}
@@ -289,4 +360,5 @@ def main():
         lineup()
 
 
-lib.run(main)
+if __name__ == "__main__":
+    lib.run(main)

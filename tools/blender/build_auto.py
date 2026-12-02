@@ -12,6 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lib  # noqa: E402
+from build_cars import col, col_preview  # noqa: E402
 
 NAME = "auto"
 
@@ -23,9 +24,22 @@ def side(name, pts, width, mat, x=0.0, bevel=0.05):
 
 
 def wheel(x, y):
-    lib.cyl("tyre", 0.21, 0.13, (x, y, 0.21), rot=(0, 90, 0), sides=14, bevel=0.04, mat="plastic_black",
+    z = 0.21 - (x * x + y * y) / 56  # on the R = 28 ground, not the flat plane
+    lib.cyl("tyre", 0.21, 0.13, (x, y, z), rot=(0, 90, 0), sides=14, bevel=0.04, mat="plastic_black",
             anchor="center")
-    lib.cyl("hub", 0.1, 0.15, (x, y, 0.21), rot=(0, 90, 0), sides=10, bevel=0.02, mat="steel", anchor="center")
+    lib.cyl("hub", 0.1, 0.15, (x, y, z), rot=(0, 90, 0), sides=10, bevel=0.02, mat="steel", anchor="center")
+
+
+def cols():
+    """The colliders, shared with auto_run (build_wheels.py). The roof starts behind the hood's front lip so a cat on
+    the cowl has 0.6 m clear above it to jump up, and ends short of the back so one on the engine deck can too. The
+    canvas back wall keeps the cat from walking out through the back."""
+    col("bonnet", -1.32, -0.72, 0.99, 0.8)
+    col("cab", -0.72, -0.15, 0.75, 1.1)
+    col("body", -0.15, 1.2, 0.72, 1.3)
+    col("back", 1.2, 1.32, 1.5, 1.3)
+    col("deck", 1.32, 1.56, 0.66, 1.3)
+    col("roof", -0.7, 1.29, 1.71, 1.36, z0=1.5)
 
 
 def main():
@@ -78,15 +92,15 @@ def main():
             mat="cloth_red")
     lib.box("meter_flag", (0.04, 0.04, 0.14), (-0.62, -0.72, 1.22), bevel=0.012, mat="steel")
 
-    # rear tub, bench seat and backrest, seen through the open sides
-    side("tub", [(-0.15, 0.32), (1.25, 0.32), (1.32, 0.45), (1.32, 0.62), (1.22, 0.66), (0.0, 0.66),
+    # rear tub with an engine deck behind the canvas (the cat's way up from behind), bench seat and backrest
+    side("tub", [(-0.15, 0.32), (1.5, 0.32), (1.56, 0.45), (1.56, 0.62), (1.5, 0.66), (0.0, 0.66),
                  (-0.15, 0.5)], 1.3, "auto_green", bevel=0.06)
-    lib.box("tub_stripe", (1.33, 1.2, 0.05), (0, 0.6, 0.48), bevel=0.02, mat="auto_yellow")
+    lib.box("tub_stripe", (1.33, 1.5, 0.05), (0, 0.75, 0.48), bevel=0.02, mat="auto_yellow")
     lib.box("bench", (1.1, 0.5, 0.12), (0, 0.85, 0.66), bevel=0.05, mat="plastic_black")
     lib.box("backrest", (1.1, 0.12, 0.42), (0, 1.12, 0.78), rot=(-8, 0, 0), bevel=0.05, mat="plastic_black")
-    lib.box("tail_plate", (0.4, 0.03, 0.13), (0, 1.335, 0.4), bevel=0.01, mat="auto_yellow")
+    lib.box("tail_plate", (0.4, 0.03, 0.13), (0, 1.575, 0.4), bevel=0.01, mat="auto_yellow")
     for sx in (-1, 1):
-        lib.box("taillight", (0.12, 0.04, 0.08), (sx * 0.5, 1.335, 0.52), bevel=0.015, mat="cloth_red")
+        lib.box("taillight", (0.12, 0.04, 0.08), (sx * 0.5, 1.575, 0.52), bevel=0.015, mat="cloth_red")
 
     # pillars up to the hood
     for x, y, z0, z1 in ((-0.5, -0.84, 0.97, 1.56), (0.5, -0.84, 0.97, 1.56),
@@ -113,14 +127,13 @@ def main():
     static = [o for o in root.children if o.type == "MESH" and not o.name.startswith(lib.PREFIXES)]
     lib.join(static, "body")
 
-    lib.collider_box("bonnet", (0.8, 0.6, 0.99), (0, -1.02, 0))
-    lib.collider_box("body", (1.3, 1.55, 0.74), (0, 0.55, 0))
-    lib.collider_box("cab", (1.1, 0.5, 0.75), (0, -0.4, 0))
-    lib.collider_box("roof", (1.36, 2.2, 0.16), (0, 0.2, 1.55))
+    cols()
 
     lib.render_preview(f"tools/blender/out/previews/{NAME}_front", views=("iso",),
                        focus=((0, -0.9, 1.0), 0.6))
+    col_preview(f"tools/blender/out/previews/{NAME}_cols", views=("iso", "side"))
     lib.finish(NAME)
 
 
-lib.run(main)
+if __name__ == "__main__":
+    lib.run(main)

@@ -47,6 +47,18 @@ export const WALKER_DEFAULTS = Object.freeze({
   mass: 4,
 });
 
+/** The cat cannot shove anything this heavy (kg) or heavier: a dustbin, a parked scooter. */
+export const PUSH_LIMIT = 25;
+
+/**
+ * The impulse (N s) the cat gives a body it walks into at `closing` m/s: a soft collision of the two masses,
+ * which is Rapier's own rule for a character, except that nothing of PUSH_LIMIT or more gets any push at all.
+ */
+export function pushImpulse(bodyMass, catMass, closing) {
+  if (bodyMass >= PUSH_LIMIT || closing <= 0) return 0;
+  return (closing * bodyMass * catMass) / (bodyMass + catMass);
+}
+
 const DEG = Math.PI / 180;
 const NORTH = new Vector3(0, 1, 0);
 const _arc = new Quaternion();
@@ -60,6 +72,9 @@ const _moved = new Vector3();
 const _from = new Vector3();
 const _dir = new Vector3();
 const _last = new Vector3();
+const _push = new Vector3();
+const _at = new Vector3();
+const _vel = { x: 0, y: 0, z: 0 };
 
 /**
  * @param {typeof import('@dimforge/rapier3d-compat')} RAPIER
@@ -85,13 +100,13 @@ export function createWalker(RAPIER, world, { field, position, radius = 0.16, pa
   controller.enableSnapToGround(p.snapDistance);
   controller.setMaxSlopeClimbAngle(p.maxSlopeDeg * DEG);
   controller.setMinSlopeSlideAngle(p.maxSlopeDeg * DEG);
-  controller.setApplyImpulsesToDynamicBodies(true);
-  controller.setCharacterMass(p.mass);
+  // Rapier's own pushing is off: it shoves a 45 kg bin as readily as an orange. See push().
 
   // Half-size probe: a full-size ball also hits walls and step faces beside the cat.
   const probeShape = new RAPIER.Ball(radius * 0.5);
   const ballShape = new RAPIER.Ball(radius);
   const minGroundDot = Math.cos(p.maxSlopeDeg * DEG);
+  const hitInfo = new RAPIER.CharacterCollision();
 
   const horizontal = new Vector3(); // commanded tangent velocity
   let vertical = 0; // speed along up
@@ -173,6 +188,7 @@ export function createWalker(RAPIER, world, { field, position, radius = 0.16, pa
       _move.copy(horizontal).multiplyScalar(dt).addScaledVector(up, rise);
       controller.setUp(up);
       controller.computeColliderMovement(collider, _move, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS);
+      push(t, dt);
       const moved = _moved.copy(controller.computedMovement());
       // Rapier's autostep misses some ledges hit head-on: computedMovement() then says we moved,
       // but the next step's push-out puts us back. So judge by real progress since the last step
@@ -210,6 +226,13 @@ export function createWalker(RAPIER, world, { field, position, radius = 0.16, pa
       refreshUp();
     },
 
+    /** Carry the walker along with what it stands on (a moving car's roof). Its own motion is kept. */
+    shift(delta) {
+      walker.position.add(delta);
+      body.setTranslation(walker.position, true);
+      refreshUp();
+    },
+
     /**
      * Disabled = update() does nothing (input locked, no gravity, no collision response).
      * The collider stays in the world. Move a disabled walker with teleport(): that is how
@@ -226,6 +249,26 @@ export function createWalker(RAPIER, world, { field, position, radius = 0.16, pa
       world.removeRigidBody(body);
     },
   };
+
+  // Shove what the move ran into. For each thing hit, the part of the move it stopped is the speed to hand over.
+  function push(t, dt) {
+    for (let i = 0; i < controller.numComputedCollisions(); i++) {
+      const hit = controller.computedCollision(i, hitInfo);
+      const other = hit.collider?.parent();
+      if (!other?.isDynamic()) continue;
+      const n = hit.normal1;
+      const left = hit.translationDeltaRemaining;
+      _push.set(n.x, n.y, n.z).multiplyScalar((left.x * n.x + left.y * n.y + left.z * n.z) / dt);
+      const speed = _push.length();
+      if (speed < 1e-6) continue;
+      _push.divideScalar(speed); // unit, from the cat into the thing
+      const done = hit.translationDeltaApplied;
+      _at.set(t.x + done.x, t.y + done.y, t.z + done.z).addScaledVector(_push, radius);
+      const v = other.velocityAtPoint(_at, _vel);
+      const impulse = pushImpulse(other.mass(), p.mass, speed - (v.x * _push.x + v.y * _push.y + v.z * _push.z));
+      if (impulse > 0) other.applyImpulseAtPoint(_push.multiplyScalar(impulse), _at, true);
+    }
+  }
 
   // Re-read "up" at the current position and carry heading and velocity along with it.
   function refreshUp() {

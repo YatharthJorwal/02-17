@@ -12,6 +12,7 @@ export const COOLDOWN = 8; // no reaction repeats sooner
 const POKE_COOLDOWN = 1.5; // poking reacts at once, but mashing the key should not stack bubbles
 const PAUSE = 3; // seconds a walker stands at each point of its path
 const ROAD = 2.5; // a walker this close to the main street's centre line is on the carriageway
+const TOO_HIGH = 1.2; // a cat (its middle) this far above or below a walker's feet is not in its way
 
 // ---- pure core ----
 
@@ -62,6 +63,13 @@ export function walkAt(w, outDir, outFwd) {
 }
 
 const _d = new Vector3();
+const _x = new Vector3();
+
+/** Turn facing toward fwd about up by the fraction k of the angle between them. A lerp would shrink a U-turn through zero and never turn. */
+export function turnToward(facing, fwd, up, k) {
+  const angle = Math.atan2(_x.crossVectors(facing, fwd).dot(up), facing.dot(fwd));
+  return facing.applyAxisAngle(up, angle * k);
+}
 
 /** Is the cat in a walker's way: just ahead in its lane, or right beside it? Positions in world space. */
 export function catInWay(pos, fwd, cat) {
@@ -69,18 +77,22 @@ export function catInWay(pos, fwd, cat) {
   const up = _d.dot(pos) / pos.length();
   const along = _d.dot(fwd);
   const side = Math.sqrt(Math.max(0, _d.lengthSq() - up * up - along * along));
+  if (Math.abs(up) > TOO_HIGH) return false; // on a roof, an awning or a car above the lane: they walk on under it
   return Math.hypot(along, side) < 0.6 || (along > 0 && along < 1.4 && side < 0.5);
 }
 
 /**
  * Should this person react now? Once per approach (with a wider exit, so the edge does not flicker),
  * on a meow within earshot, or on a poke; never twice within the cooldown.
+ * seen: nothing solid stands between them. A cat behind a wall is as good as far away, so it "arrives" when it
+ * comes round the corner; a poke works regardless. near: this person's own reach (entry.near).
  * @param {{ last: number, near: boolean }} mem
  */
-export function shouldReact(mem, { now, dist, meow = false, poke = false }) {
-  const entered = dist < NEAR && !mem.near;
-  mem.near = dist < (mem.near ? NEAR * 1.3 : NEAR);
-  if (!(poke || entered || (meow && dist < HEAR))) return false;
+export function shouldReact(mem, { now, dist, meow = false, poke = false, seen = true, near = NEAR }) {
+  const close = seen && dist < (mem.near ? near * 1.3 : near);
+  const entered = close && !mem.near;
+  mem.near = close;
+  if (!(poke || entered || (meow && seen && dist < Math.max(HEAR, near)))) return false;
   if (now - mem.last < (poke ? POKE_COOLDOWN : COOLDOWN)) return false;
   mem.last = now;
   return true;
@@ -97,9 +109,21 @@ const _fwd = new Vector3();
 const _right = new Vector3();
 const _up = new Vector3();
 const _local = new Vector3();
+const _eye = new Vector3();
 const _q = new Quaternion();
 const _m = new Matrix4();
+const _sense = { now: 0, dist: 0, meow: false, poke: false, seen: true, near: NEAR }; // one for everybody: nothing is made per frame
+const _walked = { walked: 0 };
 const MAIN = new Vector3(...ROADS[0].normal);
+
+/** Stand a root where a content entry says (`at`): in a placement's own frame, or on open ground. Dogs use it too. */
+export function placeAt(app, root, at = {}) {
+  if (at.placement) {
+    root.position.copy(app.planet.localToWorld(at.placement, _local.set(at.x ?? 0, at.y ?? 0, at.z ?? 0)));
+    root.quaternion.copy(app.planet.get(at.placement).owner.root.quaternion).multiply(_q.setFromAxisAngle(Y, (at.heading ?? 0) * DEG));
+    root.updateMatrixWorld(true);
+  } else placeOnSphere(root, sphericalToDir(at.lat ?? 0, at.lon ?? 0, _dir), PLANET_RADIUS, (at.heading ?? 0) * DEG);
+}
 
 // Two boxes in the person's colours, so the system can be seen working before person.glb exists.
 function placeholder(paint = {}) {
@@ -118,6 +142,30 @@ export function createPeople(app, people) {
   const list = [];
   let clock = 0;
   let meowed = false;
+
+  // Collider handles that sight passes through: people, dogs (dogs.js adds its own), a counter's invisible guards.
+  const through = new Set();
+  const seeThrough = (node) => through.add(app.physics.collider?.(node)?.handle);
+  for (const placement of app.planet.placements?.values() ?? []) {
+    for (const node of placement.parts.colliders) if (node.name.startsWith('col_guard')) seeThrough(node);
+  }
+  const ray = new app.RAPIER.Ray(_eye, _local);
+  const solid = (collider) => !through.has(collider.handle);
+  const START = 0.25; // the ray starts this far out from the head: a sitter's head may lean into the wall behind
+
+  // Can this person see the cat? Not into a building they are not in, and not through a wall: a fixed collider
+  // between their head and the cat.
+  function sees(p, cat) {
+    const cur = app.buildings?.current;
+    if (cur && cur.building !== p.home) return false;
+    if (p.head) p.head.getWorldPosition(_eye);
+    else _eye.copy(p.root.position).addScaledVector(_up.set(0, 1, 0).applyQuaternion(p.root.quaternion), 1.5 * p.scale);
+    const reach = _local.subVectors(cat, _eye).length() - START;
+    if (reach <= 0) return true;
+    _eye.addScaledVector(_local.normalize(), START);
+    const flags = app.RAPIER.QueryFilterFlags.ONLY_FIXED;
+    return !app.physics.world.castRay(ray, reach, true, flags, undefined, undefined, undefined, solid);
+  }
 
   function spawn(entry) {
     const at = entry.at ?? {};
@@ -153,6 +201,9 @@ export function createPeople(app, people) {
       root,
       parts,
       puppet,
+      scale: s,
+      near: entry.near ?? NEAR, // how close the cat comes before they react
+      home: !entry.walk && at.placement ? app.planet.get(at.placement).owner.id : null, // the building they are in, if any
       walk: null,
       facing: new Vector3(),
       walked: 0,
@@ -174,6 +225,7 @@ export function createPeople(app, people) {
     };
     place(p);
     p.body = app.physics.addMover(helper, [col]);
+    seeThrough(col);
     app.interactions?.points.push(p.point);
     return p;
   }
@@ -184,12 +236,10 @@ export function createPeople(app, people) {
       p.walk = createWalk(p.entry.walk);
       walkAt(p.walk, _dir, p.facing);
       setOnSphere(p, _dir);
-    } else if (at.placement) {
-      p.root.position.copy(app.planet.localToWorld(at.placement, new Vector3(at.x ?? 0, at.y ?? 0, at.z ?? 0)));
-      p.root.quaternion.copy(app.planet.get(at.placement).owner.root.quaternion).multiply(_q.setFromAxisAngle(Y, (at.heading ?? 0) * DEG));
-      p.root.updateMatrixWorld(true);
-    } else placeOnSphere(p.root, sphericalToDir(at.lat ?? 0, at.lon ?? 0, _dir), PLANET_RADIUS, (at.heading ?? 0) * DEG);
+    } else placeAt(app, p.root, at);
     p.root.getWorldPosition(p.point.world).addScaledVector(_dir.copy(p.root.position).normalize(), 0.5);
+    // Somebody inside a building (a worker on the site) is poked from the room they stand in, like any other point.
+    p.point.room = p.walk ? null : (app.buildings?.roomAt(p.point.world, 0) ?? null);
   }
 
   // Origin on the ground at dir, up radial, front along p.facing.
@@ -223,6 +273,7 @@ export function createPeople(app, people) {
 
   const peopleApi = {
     list,
+    through,
 
     /** Walkers move here, before physics.step, so their colliders follow this step. */
     fixedUpdate(dt) {
@@ -235,7 +286,7 @@ export function createPeople(app, people) {
         p.walked += stepWalk(p.walk, dt, blocked);
         walkAt(p.walk, _dir, _fwd);
         // turn toward where they go, not in one snap
-        p.facing.lerp(_fwd, 1 - Math.exp(-6 * dt));
+        turnToward(p.facing, _fwd, _dir, 1 - Math.exp(-6 * dt));
         setOnSphere(p, _dir);
         p.body.setRotation(p.root.quaternion, true);
         p.point.world.copy(_dir).multiplyScalar(PLANET_RADIUS + 0.5);
@@ -256,13 +307,26 @@ export function createPeople(app, people) {
       const cat = app.cat?.walker.position;
       const playing = !app.cat || app.cat.mode === 'play';
       for (const p of list) {
+        // Behind the planet (planet.cull hid them): nobody sees the puppet and the cat is not there.
+        // Their walking goes on in fixedUpdate.
+        if (!p.root.visible) {
+          p.walked = 0;
+          p.poked = false;
+          continue;
+        }
         const kind = p.entry.react ?? 'look';
         const dist = cat ? cat.distanceTo(p.root.position) : Infinity;
-        if (kind !== 'ignore' && playing && shouldReact(p.mem, { now: clock, dist, meow: meowed, poke: p.poked })) react(p);
+        _sense.now = clock;
+        _sense.dist = dist;
+        _sense.meow = meowed;
+        _sense.poke = p.poked;
+        _sense.near = p.near;
+        _sense.seen = kind !== 'ignore' && dist < Math.max(HEAR, p.near * 1.3) && sees(p, cat);
+        if (kind !== 'ignore' && playing && shouldReact(p.mem, _sense)) react(p);
         p.poked = false;
 
-        // Heads follow the cat while it is near (a sleeper sleeps on).
-        const watch = cat && kind !== 'ignore' && (p.entry.pose !== 'sleep' || p.puppet.busy) && dist < NEAR * 1.3;
+        // Heads follow the cat while it is near and in sight (a sleeper sleeps on).
+        const watch = _sense.seen && (p.entry.pose !== 'sleep' || p.puppet.busy) && dist < p.near * 1.3;
         if (watch) {
           _local.copy(cat).applyMatrix4(_m.copy(p.root.matrixWorld).invert());
           p.puppet.look.yaw = Math.max(-1.2, Math.min(1.2, Math.atan2(_local.x, _local.z)));
@@ -271,7 +335,8 @@ export function createPeople(app, people) {
           p.puppet.look.yaw = 0;
           p.puppet.look.pitch = 0;
         }
-        p.puppet.update(dt, { walked: p.walked });
+        _walked.walked = p.walked;
+        p.puppet.update(dt, _walked);
         p.walked = 0;
       }
       meowed = false;

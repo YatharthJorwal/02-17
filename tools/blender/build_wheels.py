@@ -17,6 +17,8 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lib  # noqa: E402
+import build_auto  # noqa: E402
+from build_cars import col_preview  # noqa: E402
 
 PREV = "tools/blender/out/previews/"
 # same extra keys as build_cars.py, plus khaki for the auto driver's shirt
@@ -38,7 +40,7 @@ def set_origin(obj, c):
 
 def disc_wheel(x, y, r, w, hub="steel", z=None, axle="x"):
     """Chunky tyre + hub with a bar and a bolt on the outer face (the cars' wheel). axle "y" stands it facing back."""
-    z = r if z is None else z
+    z = r - y * y / 56 if z is None else z  # sunk onto the R = 28 ground
     rot = (0, 90, 0) if axle == "x" else (90, 0, 0)
     o = Vector((1, 0, 0)) if axle == "x" else Vector((0, 1, 0))
     if axle == "x" and x < 0:
@@ -65,6 +67,17 @@ def ring(name, y, z, r, rad, mat, a0=0, a1=360, n=20, x=0.0):
 
 def statics(root):
     return [o for o in root.children if o.type == "MESH" and not o.name.startswith(lib.PREFIXES)]
+
+
+def make_static(root, cols, lean=0.0):
+    """Join everything into one plain node, body, with the col_ boxes beside it: parked for good, the cat can neither
+    drag nor tip it (a scooter is far over the cat's push limit and must not slide about). Same cols as make_dyn."""
+    obj = lib.join(statics(root), "body")
+    if lean:
+        obj.data.transform(Matrix.Rotation(math.radians(lean), 4, "Y"))
+    for cid, size, c in cols:
+        lib.collider_box(cid, size, c, anchor="center")
+    return obj
 
 
 def make_dyn(root, name, mass, cols, lean=0.0):
@@ -129,9 +142,9 @@ def build_scooter():
     for sx in (-1, 1):
         lib.tube("stand", [(sx * 0.12, 0.05, 0.22), (sx * 0.14, 0.1, 0.02)], 0.018, mat="steel")
     lib.tube("stand_foot", [(-0.15, 0.1, 0.02), (0.15, 0.1, 0.02)], 0.018, mat="steel")
-    make_dyn(root, "scooter", 30, [("frame", (0.5, 1.6, 0.72), (0, 0.05, 0.36)),
-                                   ("handlebar", (0.7, 0.24, 0.3), (0, -0.53, 1.05)),
-                                   ("seat", (0.32, 0.62, 0.12), (0, 0.38, 0.79))])
+    make_static(root, [("frame", (0.5, 1.6, 0.72), (0, 0.05, 0.36)),
+                       ("handlebar", (0.7, 0.24, 0.3), (0, -0.53, 1.05)),
+                       ("seat", (0.32, 0.62, 0.12), (0, 0.38, 0.79))])
 
 
 # ---------------------------------------------------------------- bike: commuter motorbike on its side stand, 2.0
@@ -179,7 +192,7 @@ def build_bike():
     lib.tube("downtube", [(0, -0.5, 0.88), (0, -0.32, 0.38), (0, 0.05, 0.3)], 0.035, mat="plastic_black")
     lib.box("engine", (0.26, 0.38, 0.3), (0, -0.08, 0.3), bevel=0.06, mat="slate")
     for i in range(3):
-        lib.box("fin", (0.3, 0.05, 0.04), (0, -0.2, 0.62 + i * 0.07 - 0.04), rot=(-20, 0, 0), bevel=0.01,
+        lib.box("fin", (0.3, 0.05, 0.04), (0, -0.2, 0.62 + i * 0.06 - 0.05), rot=(-20, 0, 0), bevel=0.01,
                 mat="steel", anchor="center")
     lib.box("cylinder", (0.2, 0.2, 0.22), (0, -0.18, 0.62), rot=(-20, 0, 0), bevel=0.04, mat="slate",
             anchor="center")
@@ -206,22 +219,23 @@ def build_bike():
     fz = fx * math.sin(math.radians(lean)) / math.cos(math.radians(lean)) + 0.02
     lib.tube("side_stand", [(-0.1, 0.02, 0.32), (fx, 0.1, fz)], 0.018, mat="steel")
     lib.box("stand_foot", (0.06, 0.08, 0.02), (fx, 0.1, fz - 0.02), bevel=0.006, mat="steel")
-    make_dyn(root, "bike", 60, [("frame", (0.4, 1.9, 0.78), (0, 0.02, 0.39)),
-                                ("handlebar", (0.82, 0.3, 0.42), (0, -0.46, 1.17)),
-                                ("seat", (0.3, 0.72, 0.14), (0, 0.33, 0.85))], lean=lean)
+    make_static(root, [("frame", (0.4, 1.9, 0.78), (0, 0.02, 0.39)),
+                       ("handlebar", (0.82, 0.3, 0.42), (0, -0.46, 1.17)),
+                       ("seat", (0.3, 0.72, 0.14), (0, 0.33, 0.85))], lean=lean)
 
 
 # ---------------------------------------------------------------- cycle: black roadster with a milk can, 1.8
 
 def bike_wheel(y, r):
     """Thin tyre, chrome rim, eight spokes, hub: a bicycle wheel, part of the dyn."""
-    ring("tyre", y, r, r - 0.025, 0.028, "plastic_black", n=24)
-    ring("rim", y, r, r - 0.06, 0.018, "chrome", n=20)
+    zc = r - y * y / 56
+    ring("tyre", y, zc, r - 0.025, 0.028, "plastic_black", n=24)
+    ring("rim", y, zc, r - 0.06, 0.018, "chrome", n=20)
     for k in range(8):
         a = math.radians(k * 45 + 10)
-        lib.tube("spoke", [(0, y, r), (0, y + (r - 0.06) * math.cos(a), r + (r - 0.06) * math.sin(a))], 0.01,
+        lib.tube("spoke", [(0, y, zc), (0, y + (r - 0.06) * math.cos(a), zc + (r - 0.06) * math.sin(a))], 0.01,
                  sides=4, mat="chrome")
-    lib.cyl("hub", 0.035, 0.12, (0, y, r), rot=(0, 90, 0), sides=8, bevel=0.01, mat="chrome", anchor="center")
+    lib.cyl("hub", 0.035, 0.12, (0, y, zc), rot=(0, 90, 0), sides=8, bevel=0.01, mat="chrome", anchor="center")
 
 
 def build_cycle():
@@ -292,9 +306,11 @@ def build_cycle():
     for sx in (-1, 1):
         lib.tube("stand", [(sx * 0.07, by, r), (sx * 0.11, by + 0.1, 0.02)], 0.016, mat="steel")
     lib.tube("stand_foot", [(-0.12, by + 0.1, 0.02), (0.12, by + 0.1, 0.02)], 0.016, mat="steel")
-    make_dyn(root, "cycle", 12, [("frame", (0.16, 1.76, 0.86), (0, 0, 0.43)),
-                                 ("handlebar", (0.66, 0.34, 0.14), (0, -0.33, 1.05)),
-                                 ("can", (0.3, 0.6, 0.5), (0, 0.57, 0.97))])
+    dyn = make_dyn(root, "cycle", 12, [("frame", (0.16, 1.76, 0.86), (0, 0, 0.43)),
+                                       ("handlebar", (0.66, 0.34, 0.14), (0, -0.33, 1.05)),
+                                       ("can", (0.3, 0.6, 0.5), (0, 0.57, 0.97))])
+    # the mouth of the can, under the lid: where the milk comes out when the cycle lies over (task props)
+    lib.set_parent(lib.empty("spawn_milk", (0, 0.6, cz + 0.42)), dyn)
 
 
 # ---------------------------------------------------------------- auto_run: auto.glb with a driver, wheels as nodes
@@ -357,13 +373,13 @@ def build_auto_run():
             mat="cloth_red")
     lib.box("meter_flag", (0.04, 0.04, 0.14), (-0.62, -0.72, 1.22), bevel=0.012, mat="steel")
     # rear tub, bench, backrest, tail
-    side("tub", [(-0.15, 0.32), (1.25, 0.32), (1.32, 0.45), (1.32, 0.62), (1.22, 0.66), (0.0, 0.66),
+    side("tub", [(-0.15, 0.32), (1.5, 0.32), (1.56, 0.45), (1.56, 0.62), (1.5, 0.66), (0.0, 0.66),
                  (-0.15, 0.5)], 1.3, G, bevel=0.06)
-    lib.box("tub_stripe", (1.33, 1.2, 0.05), (0, 0.6, 0.48), bevel=0.02, mat="auto_yellow")
+    lib.box("tub_stripe", (1.33, 1.5, 0.05), (0, 0.75, 0.48), bevel=0.02, mat="auto_yellow")
     lib.box("bench", (1.1, 0.5, 0.12), (0, 0.85, 0.66), bevel=0.05, mat="plastic_black")
     lib.box("backrest", (1.1, 0.12, 0.42), (0, 1.12, 0.78), rot=(-8, 0, 0), bevel=0.05, mat="plastic_black")
-    lib.box("tail_plate", (0.4, 0.03, 0.13), (0, 1.335, 0.4), bevel=0.01, mat="auto_yellow")
-    lib.join([lib.box("tl", (0.12, 0.04, 0.08), (sx * 0.5, 1.335, 0.52), bevel=0.015, mat="lamp_red")
+    lib.box("tail_plate", (0.4, 0.03, 0.13), (0, 1.575, 0.4), bevel=0.01, mat="auto_yellow")
+    lib.join([lib.box("tl", (0.12, 0.04, 0.08), (sx * 0.5, 1.575, 0.52), bevel=0.015, mat="lamp_red")
               for sx in (-1, 1)], "glow_tail")
     # pillars, grab rails, hood
     for x, y, z0, z1 in ((-0.5, -0.84, 0.97, 1.56), (0.5, -0.84, 0.97, 1.56),
@@ -385,17 +401,13 @@ def build_auto_run():
         for y in (0.3, 1.0):
             lib.cyl("flap_tie", 0.056, 0.03, (sx * 0.66, y, 1.47), rot=(90, 0, 0), sides=8, bevel=0.0,
                     mat="plastic_black", anchor="center")
-    # wheels as nodes, origin at the centre, axle X (auto.glb's 0.21 radius)
+    # wheels as nodes, origin at the centre, axle X (auto.glb's 0.21 radius), sunk onto the R = 28 ground
     r = 0.21
-    set_origin(lib.join(disc_wheel(0, -1.0, r, 0.13), "wheel_f"), (0, -1.0, r))
-    for sx in (-1, 1):
-        x = sx * 0.57
-        set_origin(lib.join(disc_wheel(x, 0.85, r, 0.13), f"wheel_b{'l' if sx < 0 else 'r'}"), (x, 0.85, r))
+    for name, x, y in (("wheel_f", 0, -1.0), ("wheel_bl", -0.57, 0.85), ("wheel_br", 0.57, 0.85)):
+        z = r - (x * x + y * y) / 56
+        set_origin(lib.join(disc_wheel(x, y, r, 0.13, z=z), name), (x, y, z))
     lib.join([o for o in statics(root) if not o.name.startswith("wheel_")], "body")
-    # bonnet box too, so the cat lands on the cowl, not inside it
-    lib.collider_box("body", (1.3, 2.62, 0.66), (0, 0.0, 0))
-    lib.collider_box("bonnet", (0.8, 0.6, 0.99), (0, -1.02, 0))
-    lib.collider_box("roof", (1.36, 2.3, 0.2), (0, 0.17, 1.5))
+    build_auto.cols()
     lib.light("head", (0, -1.35 - 2.2, 0.5), "#ffe9b0", radius=4.0, intensity=1.0)
     lib.render_preview(PREV + "auto_run_driver", views=("iso", "side"), focus=((0, -0.5, 1.0), 0.75))
 
@@ -412,6 +424,7 @@ def build(name):
         lib.emit("lamp_red", 2.5)
     BUILDERS[name]()
     lib.render_preview(PREV + name, views=("iso", "side", "front", "top"))
+    col_preview(PREV + name + "_cols", views=("iso", "side"))
     lib.finish(name, previews=False)
 
 

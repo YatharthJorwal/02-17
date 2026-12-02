@@ -80,8 +80,28 @@ export const DETAILS = {
     body: ['Letters go in here. He reads them in the morning, which for him is the afternoon.'],
     links: [LINKS.email],
   },
-  lamp: { kind: 'lamp' }, // every street lamp and park lamp
+  lamp: { kind: 'lamp' }, // every street lamp, park lamp, gali lamp and villa bollard
   bell: { kind: 'bell' },
+  milk: { kind: 'thought' }, // the puddle under a knocked-over cycle (game/props.js)
+
+  // The construction site's hoist (three stops)
+  hoist_0: { kind: 'lift' },
+  hoist_1: { kind: 'lift' },
+  hoist_2: { kind: 'lift' },
+
+  // The DKCC villa: the plaque by the gate and the one on the pier share this card
+  dkcc: {
+    kind: 'card',
+    kicker: 'the big house',
+    title: 'DKCC',
+    // Draft copy by Claude; the owner should rewrite it in his own voice.
+    body: [
+      'DKCC is a construction company in Delhi. He built its website.',
+      'On it you walk through this villa, room by room, the way the cat just did.',
+    ],
+    links: [{ label: 'Open DKCC', url: 'https://dkcc-pvt-ltd.netlify.app/' }],
+  },
+  pool: { kind: 'thought' },
 };
 
 // Points with no entry here fall back to a thought using their own label.

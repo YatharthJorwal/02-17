@@ -23,7 +23,7 @@ def main():
     root = lib.asset(NAME, kind="prop")
 
     # platform: brick drum, cream coping, a few brick courses picked out
-    lib.cyl("platform", 1.2, P - 0.06, sides=24, bevel=0.04, mat="terracotta")
+    lib.cyl("platform", 1.2, P + 0.06, (0, 0, -0.12), sides=24, bevel=0.04, mat="terracotta")
     lib.cyl("coping", 1.24, 0.1, (0, 0, P - 0.07), sides=24, bevel=0.03, mat="cream")
     lib.cyl("course", 1.215, 0.04, (0, 0, 0.14), sides=24, bevel=0.01, mat="wall_ochre")
     lib.cyl("earth", 1.06, 0.035, (0, 0, P), sides=24, bevel=0.02, mat="wood_dark")

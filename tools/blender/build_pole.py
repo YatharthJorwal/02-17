@@ -29,7 +29,7 @@ def main():
     lib.reset()
     root = lib.asset(NAME, kind="prop")
 
-    lib.cyl("collar", 0.3, 0.25, sides=4, rot=(0, 0, 45), bevel=0.04, mat="concrete")
+    lib.cyl("collar", 0.3, 0.3, (0, 0, -0.05), sides=4, rot=(0, 0, 45), bevel=0.04, mat="concrete")
     lib.cyl("shaft", 0.2, H - 0.2, (0, 0, 0.2), radius_top=0.12, sides=4, rot=(0, 0, 45), bevel=0.025,
             mat="concrete")
     lib.cyl("cap", 0.1, 0.08, (0, 0, H), sides=4, rot=(0, 0, 45), bevel=0.02, mat="concrete")
@@ -63,18 +63,18 @@ def main():
         lib.tube("tx_cable", [(x, -0.5, 3.84), (x * 1.5, -0.35, 4.6), (x * 2.5, -0.05, 5.85)], 0.018,
                  sides=4, smooth=True, mat="plastic_black")
     # the tangle: loose loops and stubs round the pole between the box and the arms
-    for k, (r, z) in enumerate(((0.3, 4.4), (0.26, 4.7), (0.34, 5.1))):
-        ring = [(r * math.cos(a) + 0.04 * k, r * math.sin(a) * 0.8, z + 0.12 * math.sin(2 * a + k))
+    for k, (r, z) in enumerate(((0.12, 4.4), (0.105, 4.7), (0.12, 5.1))):
+        ring = [(r * math.cos(a) + 0.04 * k, r * math.sin(a), z + 0.12 * math.sin(2 * a + k))
                 for a in (i * math.tau / 8 for i in range(9))]
         lib.tube("tangle", ring, 0.018, sides=4, smooth=True, mat="plastic_black")
     for z, d in ((4.5, (1, 0.3)), (4.9, (-1, -0.2)), (5.2, (0.6, 0.8)), (4.2, (-0.5, -0.9))):
-        stub((d[0] * 0.2, d[1] * 0.2, z), d, 0.9, 0.4)
+        stub((d[0] * 0.08, d[1] * 0.08, z), d, 0.9, 0.4)
     lib.tube("down_cable", [(0.14, 0.05, 4.3), (0.14, 0.06, 3.0), (0.13, 0.07, 1.9)], 0.016, mat="plastic_black")
     lib.box("meter_box", (0.24, 0.14, 0.32), (0.0, 0.18, 1.75), bevel=0.02, mat="slate")
 
     # old posters wrapped round the base, layer over layer
     for k, (z, h, m, rz) in enumerate(((0.4, 0.5, "wall_pink", 2), (0.75, 0.55, "auto_yellow", -3),
-                                        (1.15, 0.45, "cream", 4), (0.55, 0.35, "wall_sky", -2),
+                                        (1.15, 0.45, "cream", 4), (0.55, 0.33, "wall_sky", -2),
                                         (1.5, 0.3, "wall_pink", 1))):
         s = 0.29 + 0.006 * k
         lib.box("poster", (s, s, h), (0, 0, z), rot=(0, 0, rz), bevel=0.008, mat=m)

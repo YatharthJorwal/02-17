@@ -15,6 +15,8 @@ export const board = (top, bottom, bg = INK, color = CREAM, color2 = AMBER) => (
 export const plate = (text) => ({ bg: INK, lines: [{ text, font: 'yatra', size: 0.6, color: CREAM }] });
 /** A handwritten notice: a few short lines. */
 export const note = (lines, bg = CREAM, color = INK) => ({ bg, lines: lines.map((text) => ({ text, font: 'kalam', size: 0.7 / lines.length, color })) });
+/** A shop's menu card: a heading and one handwritten scribble a dish (the names only seed the strokes). */
+export const menu = (title, dishes) => ({ bg: '#2a2320', lines: [{ text: title, font: 'yatra', size: 0.14, color: AMBER }, ...dishes.map((text) => ({ text, scribble: true, size: 0.1, color: CREAM }))] });
 
 export const SIGNS = {
   // His building
@@ -44,4 +46,14 @@ export const SIGNS = {
   // The street
   sticker: { bg: '#f2c230', lines: [{ text: 'खतरा', font: 'yatra', size: 0.4, color: RED }, { text: '440 V', font: 'mono', size: 0.3, color: INK }] },
   tapri: { bg: RED, border: AMBER, lines: [{ text: 'चाय', font: 'yatra', size: 0.55, color: CREAM }, { text: 'TEA STALL', font: 'yatra', size: 0.2, color: AMBER }] },
+
+  // Sharma Sweets' counter: a payment standee (a made-up brand, not a real code) and a menu card
+  qr_f: { bg: '#f4f1ea', qr: true, lines: [{ text: 'PeeTM', font: 'yatra', size: 0.13, color: '#1f4fa0' }, { text: 'SCAN & PAY', font: 'yatra', size: 0.08, color: INK }] },
+  menu_f: menu('MENU', ['laddoo', 'barfi', 'jalebi', 'gulab jamun', 'kaju katli', 'rasgulla']),
+
+  // The DKCC villa's plaques (the planter's and the gate pier's): pale stone, dark letters, lit from behind
+  dkcc: { bg: '#e6dccb', glow: true, lines: [{ text: 'DKCC', font: 'yatra', size: 0.62, color: '#2b2622' }] },
+  // The construction site: its board, and the plate on the hoist's mast
+  site: { bg: '#f2c230', border: INK, lines: [{ text: 'निर्माण कार्य प्रगति पर', font: 'yatra', size: 0.24, color: INK }, { text: 'WORK IN PROGRESS', font: 'yatra', size: 0.16, color: RED }, { text: 'CONTRACTOR: DKCC', font: 'yatra', size: 0.13, color: INK }] },
+  hoist: { bg: '#f2c230', lines: [{ text: 'LIFT · 2 MAX', font: 'yatra', size: 0.4, color: INK }, { text: 'हाथ अंदर रखें', font: 'yatra', size: 0.26, color: RED }] },
 };

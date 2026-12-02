@@ -103,6 +103,9 @@ def build_bench(root):
     lib.collider_box("bench_seat", (1.62, 0.5, 0.09), (0, 0, seat - 0.09))
     bar_box("bench_back", (0, 0.29, 0.48), (0, 0.36, 0.86), 1.62, 0.07)
     lib.empty("spawn_sit", (0, 0, seat))
+    # the cat's perch at the end away from the kulhad, looking out the way the bench faces
+    lib.point("perch", (-0.5, -0.1, seat + 0.18), "perch", "Sit", 1.2)
+    lib.empty("spawn_perch", (-0.5, -0.02, seat))
 
 
 def build_swing(root):
@@ -125,7 +128,7 @@ def build_swing(root):
         for dx in (-0.2, 0.2):
             parts.append(lib.cyl("hanger", 0.075, 0.05, (x + dx, 0, top), rot=(0, 90, 0), anchor="center",
                                  sides=10, bevel=0.01, mat="steel"))
-            parts.append(lib.tube("chain", [(x + dx, 0, top - 0.05), (x + dx, 0, 0.52)], 0.016, sides=4,
+            parts.append(lib.tube("chain", [(x + dx, 0, top - 0.05), (x + dx, 0, 0.47)], 0.016, sides=4,
                                   mat="steel"))
             for z in (0.8, 1.3, 1.8):  # a few fat links so it reads as chain
                 parts.append(lib.blob("link", (0.035, 0.035, 0.08), (x + dx, 0, z), mat="steel", anchor="center",
@@ -154,7 +157,7 @@ def build_slide(root):
         # chute legs and platform posts
         pipe([(sx * 0.25, -0.7, G), (sx * 0.25, -0.7, chute_z(-0.7) - 0.05)], 0.04, "tarp_blue")
         for y in (0.72, 1.18):
-            pipe([(sx * 0.33, y, G), (sx * 0.33, y, plat)], 0.045, "tarp_blue")
+            pipe([(sx * 0.33, y, G), (sx * 0.33, y, plat - 0.03)], 0.045, "tarp_blue")
             foot((sx * 0.33, y), 0.2)
         foot((sx * 0.25, -0.7), 0.18)
         # guard hoops round the platform
@@ -188,7 +191,7 @@ def build_seesaw(root):
     lib.cyl("axle", 0.035, 0.5, piv, rot=(90, 0, 0), anchor="center", mat="steel")
     chip((0.06, -0.22, 0.3))
     for sx in (-1, 1):  # old tyres half sunk under each end
-        lib.tube("tyre", ring((sx * 1.4, 0, 0.0), 0.17, 12), 0.05, sides=8, smooth=True, mat="plastic_black")
+        lib.tube("tyre", ring((sx * 1.4, 0, -0.05), 0.17, 12), 0.05, sides=8, smooth=True, mat="plastic_black")
     statics(root)
     parts = [lib.box("board", (3.0, 0.26, 0.07), (0, 0, 0.57), bevel=0.02, mat="auto_yellow"),
              lib.box("clamp", (0.2, 0.3, 0.1), (0, 0, 0.51), bevel=0.02, mat="steel")]
@@ -197,7 +200,7 @@ def build_seesaw(root):
         parts.append(pipe([(x, 0, 0.64), (x, 0, 0.9)], 0.03, "cloth_red"))
         parts.append(pipe([(x, -0.15, 0.9), (x, 0.15, 0.9)], 0.03, "cloth_red"))
         parts.append(lib.box("pad", (0.36, 0.28, 0.04), (sx * 1.34, 0, 0.64), bevel=0.015, mat="plastic_black"))
-        parts.append(lib.box("end_band", (0.1, 0.27, 0.075), (sx * 1.46, 0, 0.567), bevel=0.02, mat="cloth_red"))
+        parts.append(lib.box("end_band", (0.1, 0.27, 0.09), (sx * 1.46, 0, 0.567), bevel=0.02, mat="cloth_red"))
     plank = repivot(lib.join(parts, "plank"), piv)
     plank.rotation_euler.y = math.radians(tilt)
     rot = Matrix.Rotation(math.radians(tilt), 3, "Y")
@@ -249,7 +252,7 @@ def build_bin_penguin(root):
               lib.blob("flipper", (0.08, 0.2, 0.38), (sx * 0.28, 0.0, 0.42), rot=(10, sx * -14, 0),
                        mat="plastic_black", anchor="center"),
               lib.blob("foot", (0.15, 0.2, 0.06), (sx * 0.12, -0.15, 0.0), mat="beak_orange")]
-    lib.dyn(lib.join(p, "dyn_bin_penguin"), 9)
+    lib.dyn(lib.join(p, "dyn_bin_penguin"), 45)  # the owner: it must stay put
 
 
 def build_park_lamp(root):

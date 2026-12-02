@@ -1,6 +1,7 @@
 // The game's states: title -> intro -> play, back to the title, and start over.
 // Also what each kind of interaction point does.
 import { Vector3 } from 'three';
+import { turnTime } from '../camera/rig.js';
 import { DETAILS } from '../content/details.js';
 import { START } from '../content/layout.js';
 import { INTRO, THOUGHTS } from '../content/thoughts.js';
@@ -8,9 +9,10 @@ import { ease } from '../core/tween.js';
 import { createBowl } from './bowl.js';
 import { createEasterEgg } from './easteregg.js';
 import { createFan } from './fan.js';
-import { createLift } from './lift.js';
+import { createLift, stopOfPoint } from './lift.js';
 
 const _head = new Vector3();
+const DIVE = 1.6; // seconds from the pinned spot down to the cat
 
 export function createFlow(app) {
   const { ui, cat, rig, events } = app;
@@ -23,7 +25,10 @@ export function createFlow(app) {
 
   const head = () => cat.headWorldPosition(_head).addScaledVector(cat.walker.up, 0.1);
 
-  const lift = createLift(app);
+  // one lift per placement that has a cabin; a lift point belongs to its own placement's lift
+  const lifts = new Map();
+  for (const p of app.planet.placements.values()) if (p.parts.byName.lift_cabin) lifts.set(p.id, createLift(app, p.id));
+  const liftOf = (pt) => lifts.get(pt.placement);
   const bowl = createBowl(app);
   const fan = createFan(app);
   const egg = createEasterEgg(app, {
@@ -55,6 +60,8 @@ export function createFlow(app) {
     await ui.card.open(detail);
     app.input.flush();
     app.input.enabled = flow.state === 'play';
+    // focus did not change while the card was up, so no point:focus will bring the label back
+    if (flow.state === 'play' && app.interactions.focused) label(app.interactions.focused);
   }
 
   async function lookOutside() {
@@ -77,16 +84,24 @@ export function createFlow(app) {
     rig.release(1.1);
   }
 
-  async function rideLift() {
-    if (flow.state !== 'play') return;
+  async function rideLift(pt) {
+    const lift = liftOf(pt);
+    if (flow.state !== 'play' || !lift || lift.busy) return;
+    const at = stopOfPoint(pt.id);
+    if (at !== lift.floor) {
+      // the cabin is elsewhere: call it here, the cat waits at the gate
+      await lift.use(at);
+      relabel(pt);
+      return;
+    }
     const my = ++run;
     setState('lift');
     app.input.enabled = false;
     app.interactions.setEnabled(false);
     ui.label.hide();
     cat.setMode('cinematic');
-    think('lift_first', true);
-    await lift.ride();
+    think(pt.placement === 'home' ? 'lift_first' : 'hoist_first', true);
+    await lift.use(at);
     if (my !== run) return;
     cat.setMode('play');
     setState('play');
@@ -154,6 +169,36 @@ export function createFlow(app) {
     play({ blend: 1.8 });
   }
 
+  // Begin, coming back from the title: the planet turns until the cat's spot faces us, a pin pulses on it, and we dive.
+  let skipAfter = 0;
+  async function comeBack() {
+    const my = ++run;
+    setState('return');
+    skipAfter = app.time.elapsed + 0.25; // the key or click that pressed Begin is not a skip
+    ui.title.hide();
+    const spot = cat.walker.position.clone().normalize();
+    const away = app.camera.position.length();
+    // keep the planet's north up on screen while it turns, unless the cat is at a pole
+    const up = new Vector3(0, 1, 0).addScaledVector(spot, -spot.y);
+    if (up.lengthSq() < 0.01) up.copy(cat.walker.heading);
+    await rig.flyTo({
+      position: spot.clone().multiplyScalar(away),
+      target: new Vector3(),
+      up: up.normalize(),
+      duration: turnTime(app.camera.position.angleTo(spot)),
+    });
+    if (my !== run) return;
+    await ui.pin({ anchor: () => cat.walker.position });
+    if (my !== run) return;
+    app.buildings.fadeTime = 0.35;
+    app.buildings.setForced(undefined);
+    app.buildings.update();
+    rig.setMode(app.buildings.current ? 'interior' : 'follow', { blend: DIVE });
+    await app.tweens.wait(DIVE * 0.8);
+    if (my !== run) return;
+    play();
+  }
+
   function toTitle() {
     ++run;
     app.tweens.killAll();
@@ -173,12 +218,12 @@ export function createFlow(app) {
 
   const flow = {
     state: 'boot',
-    lift,
+    lifts,
     egg,
 
     /** Call once everything is loaded. */
     start() {
-      lift.reset();
+      for (const lift of lifts.values()) lift.reset();
       toBed();
       if (app.query.has('skip')) {
         ui.title.hide();
@@ -188,13 +233,19 @@ export function createFlow(app) {
     },
 
     fixedUpdate(dt) {
-      lift.fixedUpdate(dt);
+      for (const lift of lifts.values()) lift.fixedUpdate(dt);
     },
 
     update() {
       egg.update();
       fan.update(app.time.dt);
       if (flow.state === 'play' && app.input.pressed('back') && !ui.card.isOpen) toTitle();
+      // any key or click during the come-back skips to play
+      if (flow.state === 'return' && app.input.any && app.time.elapsed > skipAfter) {
+        ++run;
+        ui.unpin();
+        play({ blend: 0.5 });
+      }
     },
   };
 
@@ -202,9 +253,7 @@ export function createFlow(app) {
     app.audio.unlock();
     if (flow.state !== 'title') return;
     if (!started) return void intro();
-    ++run;
-    ui.title.hide();
-    play({ blend: 2.6 });
+    comeBack();
   });
 
   events.on('ui:startover', () => {
@@ -212,12 +261,14 @@ export function createFlow(app) {
     ++run;
     app.tweens.killAll();
     app.physics.reset();
-    lift.reset();
+    for (const lift of lifts.values()) lift.reset();
     egg.reset();
     bowl.reset();
     fan.reset();
     app.traffic?.reset();
     app.people?.reset();
+    app.dogs?.reset();
+    app.props?.reset();
     ui.clearSpeech();
     said.clear();
     started = false;
@@ -230,31 +281,36 @@ export function createFlow(app) {
   // What the label over a point says: some of them change with what the point would do now.
   const LABELS = {
     look: () => 'Look outside',
-    lift: () => (lift.floor ? 'Go down' : 'Go up'),
+    lift: (pt) => liftOf(pt)?.label(stopOfPoint(pt.id)) ?? 'Lift',
     bowl: () => (bowl.empty ? 'Pour some more' : 'Eat'),
     fan: () => (fan.on ? 'Switch the fan off' : 'Switch the fan on'),
     bell: () => 'Ring the bell',
   };
-  const label = (pt) => ui.label.show({ text: LABELS[pt.kind]?.() ?? (pt.label || DETAILS[pt.id]?.title || pt.id), anchor: () => pt.world });
+  const label = (pt) => ui.label.show({ text: LABELS[pt.kind]?.(pt) ?? (pt.label || DETAILS[pt.id]?.title || pt.id), anchor: () => pt.world });
   const relabel = (pt) => app.interactions.focused === pt && label(pt);
   events.on('point:focus', label);
   events.on('point:blur', () => ui.label.hide());
   events.on('ui:meow', () => flow.state === 'play' && cat.mode === 'play' && cat.act('meow'));
 
   // The cat looks at the thing, then says what it thinks of it.
+  // Esc or Start over meanwhile (run moves on) silences what was about to be said.
   app.interactions.on('thought', async (pt) => {
+    const my = run;
     cat.lookAt(pt.world);
     await app.tweens.wait(0.45);
+    if (my !== run) return;
     await think(pt.id);
     cat.lookAt(null);
   });
   app.interactions.on('bowl', async (pt) => {
     if (bowl.busy) return;
+    const my = run;
     if (bowl.empty) {
       think('bowl_pour');
       await bowl.pour();
     } else {
       await bowl.eat(pt.world);
+      if (my !== run) return;
       think(bowl.empty ? 'bowl_empty' : 'bowl_eat');
     }
     relabel(pt);
@@ -273,15 +329,18 @@ export function createFlow(app) {
     const bell = app.planet.get(pt.placement)?.parts.byName.bell;
     const swing = { t: 0 };
     app.audio.play('bell');
-    if (bell) app.tweens.to(swing, { t: 1 }, { duration: 3, ease: ease.linear, onUpdate: () => (bell.rotation.x = 0.5 * (1 - swing.t) ** 2 * Math.sin(swing.t * 22)) });
+    // killAll (Esc, Start over) ends the swing early: hang the bell straight either way
+    if (bell) app.tweens.to(swing, { t: 1 }, { duration: 3, ease: ease.linear, onUpdate: () => (bell.rotation.x = 0.5 * (1 - swing.t) ** 2 * Math.sin(swing.t * 22)) }).then(() => (bell.rotation.x = 0));
     think('bell', true);
   });
   app.interactions.on('card', (pt) => openCard(pt.id));
   app.interactions.on('look', lookOutside);
   app.interactions.on('lift', rideLift);
+  events.on('point:activate', (pt) => pt.kind === 'perch' && think('perch_first', true));
 
   events.on('interior:change', (here) => {
     if (flow.state === 'play' && !here) think('street_first', true);
+    if (flow.state === 'play' && here?.building === 'villa') think('villa_first', true);
   });
 
   return flow;

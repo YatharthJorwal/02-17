@@ -22,7 +22,7 @@ def main():
     root = lib.asset(NAME, kind="prop")
 
     # footing
-    lib.box("footing", (0.7, 0.7, 0.3), bevel=0.07, mat="concrete")
+    lib.box("footing", (0.7, 0.7, 0.42), (0, 0, -0.12), bevel=0.07, mat="concrete")
     lib.box("plinth", (0.48, 0.48, 0.18), (0, 0, 0.3), bevel=0.05, mat="concrete")
 
     # stepped tubular pole with collars at the steps (thicker than life: clay proportions)
@@ -59,7 +59,7 @@ def main():
              rings=5)
     for z in (1.72, 2.0):
         lib.cyl("strap", 0.12, 0.04, (0, 0, z), bevel=0, mat="plastic_black")
-    lib.sign("sticker", (0.13, 0.13), (-0.05, -0.3315, 1.93), mat="auto_yellow", note="danger sticker")
+    lib.sign("sticker", (0.13, 0.13), (-0.05, -0.3375, 1.93), mat="auto_yellow", note="danger sticker")
     # conduit down into the footing and a cable up the pole to the arm
     lib.tube("conduit", [(0.1, -0.21, 1.64), (0.1, -0.17, 1.3), (0.1, -0.16, 0.45)], 0.026, mat="plastic_black")
     lib.tube("riser", [(-0.08, -0.18, 2.1), (-0.07, -0.125, 2.7), (-0.05, -0.105, 4.4), (-0.03, -0.08, 4.9)],
@@ -80,10 +80,10 @@ def main():
         lib.tube("coil", ring, 0.017, smooth=True, mat="plastic_black")
     lib.tube("coil_tail", [(0.0, 0.12, 3.62), (0.03, 0.11, 4.1), (0.02, 0.1, 4.66)], 0.014, mat="plastic_black")
     # a kite that never came down, caught on the left cable
-    lib.tube("kite_string", [(-1.2, 0.1, 4.72), (-1.17, 0.08, 4.6), (-1.13, 0.06, 4.5)], 0.006, sides=4, mat="cream")
+    lib.tube("kite_string", [(-1.2, 0.1, 4.72), (-1.16, 0.08, 4.5), (-1.1, 0.055, 4.2)], 0.006, sides=4, mat="cream")
     lib.extrude("kite", [(0, 0.2), (0.17, 0.04), (0, -0.27), (-0.17, 0.04)], 0.012, (-1.1, 0.05, 4.3), plane="xz",
                 rot=(6, 10, 18), bevel=0, mat="cloth_red")
-    lib.tube("kite_tail", [(-1.05, 0.05, 4.04), (-1.09, 0.06, 3.92), (-1.02, 0.05, 3.8), (-1.06, 0.06, 3.7)], 0.008,
+    lib.tube("kite_tail", [(-1.09, 0.05, 4.05), (-1.09, 0.06, 3.95), (-1.02, 0.05, 3.85), (-1.06, 0.06, 3.75)], 0.008,
              sides=4, mat="cream")
 
     # everything static becomes one mesh (one primitive per material); the lens stays a node of its own

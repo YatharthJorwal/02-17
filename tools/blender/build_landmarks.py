@@ -172,7 +172,7 @@ def build_mandir():
     # the glowing niche on the back wall and the diya flame: one glow node
     niche = [(0.45, 0)] + [(0.45 * math.cos(math.pi * i / 8), 1.0 + 0.35 * math.sin(math.pi * i / 8))
                            for i in range(9)] + [(-0.45, 0)]
-    glow = [lib.extrude("niche", niche, 0.03, (0, 1.885, PT + 0.5), plane="xz", mat=lib.emit("amber_window", 3.0),
+    glow = [lib.extrude("niche", niche, 0.03, (0, 1.885, PT + 0.51), plane="xz", mat=lib.emit("amber_window", 3.0),
                         bevel=0)]
     glow.append(lib.blob("flame", (0.06, 0.06, 0.13), (0.0, 1.53, PT + 0.43), mat=lib.emit("coral_neon"),
                          segments=6, rings=4))
@@ -186,7 +186,7 @@ def build_mandir():
     add(lib.blob("tulsi", (0.5, 0.5, 0.5), (2.0, -1.15, PT + 0.52), mat="leaf_light", segments=8, rings=5))
     for x, yaw, m in ((-1.85, 15, "plastic_black"), (-1.66, -10, "plastic_black"), (1.75, 30, "cloth_red"),
                       (1.95, 5, "cloth_red")):
-        add(lib.blob("chappal", (0.11, 0.26, 0.04), (x, -2.68, 0.0), rot=(0, 0, yaw), mat=m, segments=8, rings=4))
+        add(lib.blob("chappal", (0.11, 0.26, 0.04), (x, -2.68, 0.02 - (x * x + 2.68 ** 2) / 56), rot=(0, 0, yaw), mat=m, segments=8, rings=4))  # sunk to the true ground
 
     # the bell: chain, body, lip, clapper; origin at the hook so the engine can swing it
     hook = (0, -1.15, 2.84)
@@ -230,7 +230,7 @@ def build_water_tower():
         for y in (-L, L):
             bx(x - 0.4, x + 0.4, y - 0.4, y + 0.4, -0.6, 0.15, "concrete", 0.03)
             bx(x - 0.21, x + 0.21, y - 0.21, y + 0.21, 0.15, 7.4, "concrete", 0.03)
-            bx(x - 0.22, x + 0.22, y - 0.22, y + 0.22, 5.6, 7.4, "stain", 0)  # damp below the tank
+            bx(x - 0.22, x + 0.22, y - 0.22, y + 0.22, 5.62, 7.39, "stain", 0)  # damp below the tank
     for z in (2.5, 5.0):
         for s in (-L, L):
             bx(-L, L, s - 0.13, s + 0.13, z, z + 0.3, "concrete", 0)
@@ -242,7 +242,7 @@ def build_water_tower():
     # tank: slab, wall, bands, dome, manhole, vent
     add(lib.cyl("slab", 2.3, 0.3, (0, 0, 7.4), sides=20, mat="concrete", bevel=0.04))
     add(lib.cyl("slab_stain", 2.26, 0.04, (0, 0, 7.37), sides=20, mat="stain", bevel=0))
-    add(lib.cyl("tank", 2.2, 2.3, (0, 0, 7.7), sides=20, mat="paint_wall", bevel=0.03))
+    add(lib.cyl("tank", 2.2, 2.3, (0, 0, 7.69), sides=20, mat="paint_wall", bevel=0.03))
     for z in (7.7, 9.82):
         add(lib.cyl("band", 2.24, 0.18, (0, 0, z), sides=20, mat="paint_trim", bevel=0.02))
     add(lib.blob("dome", (4.4, 4.4, 1.2), (0, 0, 10.0), mat="paint_wall", anchor="center", segments=20, rings=8))
@@ -348,7 +348,7 @@ def build_kiosk_paan():
     for x in (-0.66, 0.66):
         add(lib.tube("stick", [(x, -0.98, 1.01), (x * 0.95, tip.y, tip.z - 0.02)], 0.018, sides=4, mat="wood_light"))
     # fold-down counter on two chains
-    bx(-0.74, 0.74, -1.0, -0.6, 0.96, 1.0, "wood_light", 0)
+    bx(-0.74, 0.74, -1.0, -0.6, 0.96, 1.01, "wood_light", 0)
     for x in (-0.7, 0.7):
         add(lib.tube("chain", [(x, -0.98, 1.0), (x, -0.64, 1.5)], 0.008, sides=4, mat="steel"))
     # on the counter: jars with red lids, a stack of paan leaves, the steel dabba with lime and katha cups
@@ -420,10 +420,10 @@ def build_kiosk_milk():
     bx(x0 - 0.1, x1 + 0.1, y0 - 0.05, y1 + 0.1, 2.35, 2.42, Bd, 0.02)  # roof
     bx(x0 - 0.02, x1 + 0.02, y0 - 0.02, y1 + 0.02, 0.86, 0.95, "milk_white", 0.02)  # white pinstripe
     # window: blue frame, steel ledge, grille, a dark back with milk packets and a dispenser tap
-    for a0, a1 in ((wx0 - 0.07, wx0), (wx1, wx1 + 0.07)):
-        bx(a0, a1, y0 - 0.03, y0 + 0.02, wz0, wz1 + 0.07, Bd, 0)
-    bx(wx0 - 0.07, wx1 + 0.07, y0 - 0.03, y0 + 0.02, wz1, wz1 + 0.07, Bd, 0)
-    bx(wx0 - 0.1, wx1 + 0.1, y0 - 0.22, y0 + rec, wz0 - 0.04, wz0 + 0.02, "steel", 0.01)
+    for a0, a1 in ((wx0 - 0.07, wx0 + 0.01), (wx1 - 0.01, wx1 + 0.07)):
+        bx(a0, a1, y0 - 0.03, y0 + 0.03, wz0 + 0.01, wz1 + 0.07, Bd, 0)
+    bx(wx0 - 0.07, wx1 + 0.07, y0 - 0.03, y0 + 0.03, wz1 - 0.01, wz1 + 0.07, Bd, 0)
+    bx(wx0 - 0.1, wx1 + 0.1, y0 - 0.22, y0 + rec + 0.01, wz0 - 0.04, wz0 + 0.02, "steel", 0.01)
     bx(wx0, wx1, y0 + rec - 0.02, y0 + rec, wz0 + 0.02, wz1, "navy", 0)
     for i in range(1, 5):
         x = wx0 + i * (wx1 - wx0) / 5
@@ -438,7 +438,7 @@ def build_kiosk_milk():
     # sunshade over the window, the tube light under it, the board above
     add(lib.box("shade", (wx1 - wx0 + 0.4, 0.4, 0.04), ((wx0 + wx1) / 2, y0 - 0.18, 1.92), rot=(-12, 0, 0),
                 anchor="center", mat=Bd, bevel=0.012))
-    bx(-0.62, 0.22, y0 - 0.09, y0, 1.8, 1.86, "steel", 0)
+    bx(-0.62, 0.22, y0 - 0.09, y0, 1.81, 1.86, "steel", 0)
     lib.cyl("glow_tube", 0.03, 0.8, (-0.2, y0 - 0.12, 1.81), rot=(0, 90, 0), sides=8, anchor="center",
             mat=lib.emit("tube_white", 3.0), bevel=0)
     lib.light("tube", (-0.2, y0 - 0.6, 1.7), "tube_white", radius=3.0, intensity=1.0, flicker=0)
@@ -452,13 +452,13 @@ def build_kiosk_milk():
     # stacked crates on the east side and a steel milk can at the front corner
     for k, (y, lv, m) in enumerate(((-0.45, 0, "tarp_blue"), (0.1, 0, "cloth_red"), (-0.45, 1, "cloth_red"),
                                     (0.1, 1, "tarp_blue"), (-0.4, 2, "tarp_blue"))):
-        z = 0.0 + lv * 0.33
+        z = lv * 0.30
         bx(0.75, 1.1, y - 0.25, y + 0.25, z, z + 0.31, m, 0.03)
-        bx(0.75, 1.105, y - 0.18, y + 0.18, z + 0.19, z + 0.25, "plastic_black", 0)
+        bx(0.755, 1.105, y - 0.18, y + 0.18, z + 0.19, z + 0.25, "plastic_black", 0)
     bx(0.74, 1.12, -0.72, 0.37, -0.6, 0.0, "concrete", 0.02)
-    add(lib.cyl("can", 0.17, 0.5, (-1.05, -1.0, 0.0), radius_top=0.14, sides=12, mat="steel", bevel=0.02))
-    add(lib.cyl("can_neck", 0.1, 0.1, (-1.05, -1.0, 0.5), sides=12, mat="steel", bevel=0.015))
-    add(lib.cyl("can_lid", 0.12, 0.04, (-1.05, -1.0, 0.6), sides=12, mat="steel", bevel=0.01))
+    add(lib.cyl("can", 0.17, 0.5, (-1.05, -1.0, -0.08), radius_top=0.14, sides=12, mat="steel", bevel=0.02))
+    add(lib.cyl("can_neck", 0.1, 0.1, (-1.05, -1.0, 0.42), sides=12, mat="steel", bevel=0.015))
+    add(lib.cyl("can_lid", 0.12, 0.04, (-1.05, -1.0, 0.52), sides=12, mat="steel", bevel=0.01))
 
     lib.join(B, "body")
     col("cabin", x0 - 0.05, x1 + 0.05, y0 - 0.05, y1 + 0.05, -0.6, 2.42)

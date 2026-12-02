@@ -2,7 +2,7 @@
 // On top of that sits one override pose with a blend amount: every cinematic is
 // "set the pose, tween the amount" (flyTo, then release).
 import { PLANET_RADIUS } from '../content/layout.js';
-import { MathUtils, Vector3 } from 'three';
+import { Box3, MathUtils, Raycaster, Sphere, Vector3 } from 'three';
 import { ease } from '../core/tween.js';
 import { tangentBasis } from '../world/frame.js';
 
@@ -11,6 +11,28 @@ const _axis = new Vector3();
 const _right = new Vector3();
 const _dir = new Vector3();
 const _v = new Vector3();
+
+// The follow camera never stands inside anything drawn.
+const MARGIN = 0.2; // kept between the camera and what it would stand in
+const MIN_DIST = 0.6; // never closer to the cat than this: lift the view instead
+const BOX = 0.25; // half-size of the box round the camera that must be clear too (the near plane)
+const SKIP = /^(sign|col|zone|light|glow|spawn|pt|cam)_/;
+const CORNERS = [0, 0, 1, 1, 1, -1, -1, 1, -1, -1];
+const _ray = new Raycaster();
+const _hits = [];
+const _o = new Vector3();
+const _c = new Vector3();
+const _end = new Vector3();
+const _side = new Vector3();
+const _top = new Vector3();
+
+/** How far the camera may stand from the cat: the nearest hit less the margin, never under `min`. */
+export function pullIn(want, nearest, margin = MARGIN, min = MIN_DIST) {
+  return Math.max(Math.min(want, nearest - margin), min);
+}
+
+/** Seconds to turn the planet round by `angle` radians for the Begin spin: 0.8 s for none, 1.6 s for half the world. */
+export const turnTime = (angle) => 0.8 + 0.8 * MathUtils.clamp(Math.abs(angle) / Math.PI, 0, 1);
 
 const pose = () => ({ position: new Vector3(), target: new Vector3(), up: new Vector3(0, 1, 0), fov: 45 });
 const copyPose = (a, b) => {
@@ -56,6 +78,12 @@ export function createRig(app) {
   const final = pose();
   let snapNext = true;
   let flight = 0; // a newer flyTo or blend cancels the older one's updates
+  // Blend back to the mode's pose. A fade still running when a newer flight starts (Esc, then Begin at once) stops writing rig.blend.
+  function fadeOut(duration) {
+    const my = ++flight;
+    const f = { b: rig.blend };
+    return app.tweens.to(f, { b: 0 }, { duration, onUpdate: () => my === flight && (rig.blend = f.b) });
+  }
 
   // follow mode: the camera's forward on the ground plane, carried along as "up" changes
   const yaw = new Vector3(0, 1, 0);
@@ -64,8 +92,82 @@ export function createRig(app) {
   let dist = 3.6;
   let titleAngle = -0.9;
   let held = null; // "forward" for the keys as it was when the mode last changed, while they stay down
+  let lift = 0; // extra pitch while even the closest camera would be inside something
+  let blocked = false;
+  cam.near = 0.05;
+  cam.updateProjectionMatrix();
 
-  function wantFollow() {
+  // Placements, vehicles and people, each with a bounding sphere in its own frame; gathered once they all exist.
+  let occluders = null;
+  const near = [];
+  function gather() {
+    const list = [];
+    const roots = [...app.planet.placements.values()].filter((p) => p.owner === p).map((p) => p.root);
+    for (const it of [...(app.traffic?.vehicles ?? []), ...(app.people?.list ?? [])]) roots.push(it.root);
+    for (const root of roots) {
+      root.updateWorldMatrix(true, true);
+      const sphere = new Box3().setFromObject(root).getBoundingSphere(new Sphere());
+      list.push({ root, centre: root.worldToLocal(sphere.center), radius: sphere.radius });
+    }
+    return list;
+  }
+
+  // What the camera can see and could stand in: drawn, opaque, not a sign, not rubbed out by the cut-away.
+  function castInto(node) {
+    if (!node.visible || SKIP.test(node.name)) return;
+    if (node.isMesh) {
+      const m = node.material;
+      if (m && !m.transparent && (m.uniforms?.uFade?.value ?? 1) >= 1) node.raycast(_ray, _hits);
+    }
+    for (const child of node.children) castInto(child);
+  }
+
+  /** Distance from `target` towards `position` to the first thing in the way (Infinity if none). */
+  function clearance(target, position, up) {
+    _o.subVectors(position, target);
+    const len = _o.length();
+    if (len < 1e-3) return Infinity;
+    _o.divideScalar(len);
+    let nearest = Infinity;
+    const hit = app.physics.raycast(target, _o, len + MARGIN);
+    if (hit && hit.collider.parent()?.isFixed()) nearest = hit.distance;
+
+    occluders ??= gather();
+    near.length = 0;
+    for (const oc of occluders) {
+      if (!oc.root.visible) continue;
+      _c.copy(oc.centre).applyMatrix4(oc.root.matrixWorld);
+      if (_c.distanceTo(target) < oc.radius + len + BOX + MARGIN) near.push(oc.root);
+    }
+    if (!near.length) return nearest;
+
+    _side.crossVectors(_o, up).normalize();
+    _top.crossVectors(_side, _o);
+    // the line of sight, then the four corners of a small box round the camera
+    for (let i = 0; i < CORNERS.length; i += 2) {
+      _end.copy(position).addScaledVector(_side, CORNERS[i] * BOX).addScaledVector(_top, CORNERS[i + 1] * BOX).sub(target);
+      const reach = _end.length();
+      _ray.set(target, _end.divideScalar(reach));
+      _ray.far = reach + MARGIN;
+      _hits.length = 0;
+      for (const root of near) castInto(root);
+      // a hit k of the way to a corner stands for a camera k of the way out
+      for (const h of _hits) nearest = Math.min(nearest, (h.distance / reach) * len);
+    }
+    _hits.length = 0;
+    return nearest;
+  }
+
+  /** Bring the follow camera in front of whatever it would be inside: at once, never eased. */
+  function keepClear() {
+    const len = cur.position.distanceTo(want.target);
+    const nearest = clearance(want.target, cur.position, want.up);
+    blocked = nearest - MARGIN < MIN_DIST;
+    const safe = pullIn(len, nearest);
+    if (safe < len) cur.position.sub(want.target).multiplyScalar(safe / len).add(want.target);
+  }
+
+  function wantFollow(dt) {
     const { walker } = app.cat;
     const up = walker.up;
     carry(yaw, lastUp, up);
@@ -78,12 +180,11 @@ export function createRig(app) {
       dist = MathUtils.clamp(dist + wheel * 0.4, 2, 9);
     }
     want.target.copy(walker.position).addScaledVector(up, 0.22);
-    _dir.copy(yaw).multiplyScalar(-Math.cos(pitch)).addScaledVector(up, Math.sin(pitch));
-    // Do not let a building come between the camera and the cat.
-    let d = dist;
-    const hit = app.physics.raycast(want.target, _dir, dist);
-    if (hit && hit.collider.parent()?.isFixed()) d = Math.max(hit.distance - 0.25, 0.7);
-    want.position.copy(want.target).addScaledVector(_dir, d);
+    // still inside something at the closest: look down from higher up until it is clear (keepClear does the rest)
+    lift = blocked ? Math.min(lift + dt * 1.2, 1.4 - pitch) : lift * Math.exp(-1.5 * dt);
+    const p = pitch + lift;
+    _dir.copy(yaw).multiplyScalar(-Math.cos(p)).addScaledVector(up, Math.sin(p));
+    want.position.copy(want.target).addScaledVector(_dir, dist);
     want.up.copy(up);
     want.fov = 46;
   }
@@ -121,24 +222,23 @@ export function createRig(app) {
         held = forward;
       }
       if (mode === 'follow' && rig.mode !== 'follow') {
-        // Stepping outside: look where the cat is going. Otherwise keep looking the way we were.
+        // Stepping outside, or diving down from the title: look where the cat is going. Otherwise keep looking the way we were.
         const up = app.cat.walker.up;
-        tangentBasis(up, rig.mode === 'interior' ? app.cat.walker.heading : _v.subVectors(cur.target, cur.position), _right, yaw);
+        tangentBasis(up, rig.mode === 'interior' || rig.mode === 'title' ? app.cat.walker.heading : _v.subVectors(cur.target, cur.position), _right, yaw);
         lastUp.copy(up);
       }
       rig.mode = mode;
       if (snap) snapNext = true;
       if (blend > 0) {
-        flight++;
         copyPose(over, final);
         rig.blend = 1;
         snapNext = true;
-        app.tweens.to(rig, { blend: 0 }, { duration: blend });
+        fadeOut(blend);
       }
     },
 
     update(dt) {
-      if (rig.mode === 'follow') wantFollow();
+      if (rig.mode === 'follow') wantFollow(dt);
       else if (rig.mode === 'interior' && app.buildings.current) wantInterior();
       else if (rig.mode === 'title') wantTitle(dt);
 
@@ -150,6 +250,8 @@ export function createRig(app) {
         cur.fov += (want.fov - cur.fov) * (1 - Math.exp(-4 * dt));
       }
       snapNext = false;
+      if (rig.mode === 'follow') keepClear();
+      else blocked = false;
 
       if (rig.blend > 0) mixPose(final, cur, over, rig.blend);
       else copyPose(final, cur);
@@ -180,8 +282,7 @@ export function createRig(app) {
 
     /** Hand the camera back to the current mode. */
     release(duration = 1.2) {
-      flight++;
-      return app.tweens.to(rig, { blend: 0 }, { duration });
+      return fadeOut(duration);
     },
 
     /** A cam_<id> mark as a pose: where it is, and a point `reach` metres along its view. */

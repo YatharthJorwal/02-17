@@ -99,7 +99,8 @@ export function createFleet(traffic, radius) {
     /**
      * One fixed step. Every vehicle moves from the same old state, as in TrafficSim.
      * @param {number} dt
-     * @param {{ u: number, lateral: number, height: number, cat?: boolean }[]} obstacles from project()
+     * @param {{ u: number, lateral: number, height: number, cat?: boolean, rider?: string }[]} obstacles from project();
+     *   `rider` is the id of the vehicle the obstacle stands on (the cat on a roof): that one drives on, the rest stop
      * @returns {string[]} ids of vehicles that honk this step
      */
     step(dt, obstacles = []) {
@@ -116,7 +117,7 @@ export function createFleet(traffic, radius) {
         let room = Infinity;
         let forCat = false;
         for (const ob of obstacles) {
-          if (ob.height > TOO_HIGH) continue;
+          if (ob.height > TOO_HIGH || ob.rider === car.id) continue;
           let ds = mod(lane.dir * ob.u - car.s, C);
           if (ds > C / 2) ds -= C;
           const dl = Math.abs(ob.lateral - lane.offset);

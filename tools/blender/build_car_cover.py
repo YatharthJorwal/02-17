@@ -15,6 +15,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bmesh  # noqa: E402
 import lib  # noqa: E402
+from build_cars import col_preview  # noqa: E402
 
 NAME = "car_cover"
 lib.PALETTE.update({"car_cover": "#8d8f99"})
@@ -92,7 +93,7 @@ def build_cover():
                 hem = 0.05 + 0.03 * math.sin(13 * th) + w * (ze - 0.12 - 0.05)
                 fold = 1 + (0.04 + 0.035 * math.sin(22 * th)) * math.sin(t * math.pi / 2) * (1 - w)
                 x, y = x0 * fold, y0 * fold
-                z = ze + (hem - ze) * t
+                z = ze + (hem - ze) * t - t * ((x * x + y * y) / 56 + 0.07)  # the hem reaches the R = 28 ground
             ring.append(bm.verts.new((x, y, z)))
         rings.append(ring)
     centre = bm.verts.new((0, 0, height(0, 0)))
@@ -111,7 +112,7 @@ def build_car():
     bm = bmesh.new()
     n = 48
     outline = [edge(j * math.tau / n) for j in range(n)]
-    face = bm.faces.new([bm.verts.new((x * 0.9, y * 0.95, 0.12)) for x, y in outline])
+    face = bm.faces.new([bm.verts.new((x * 0.9, y * 0.95, -0.2)) for x, y in outline])
     top = bmesh.ops.extrude_face_region(bm, geom=[face])["geom"]
     for v in top:
         if isinstance(v, bmesh.types.BMVert):
@@ -119,25 +120,42 @@ def build_car():
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
     lib._mesh("body", bm, (0, 0, 0), (0, 0, 0), None, 0.05, "navy", None, {})
-    lib.box("sill", (2 * BW - 0.06, 3.6, 0.06), (0, 0, 0.08), bevel=0.02, mat="plastic_black")
+    lib.box("sill", (2 * BW - 0.06, 3.6, 0.3), (0, 0, -0.04), bevel=0.02, mat="plastic_black")
     # front splitter lip and a slim headlight sliver in the nose
-    lib.box("splitter", (1.6, 0.2, 0.04), (0, -2.24, 0.1), bevel=0.015, mat="plastic_black")
+    lib.box("splitter", (1.6, 0.26, 0.08), (0, -2.24, 0.05), bevel=0.015, mat="plastic_black")
     lib.blob("headlight", (0.42, 0.12, 0.07), (-0.6, -2.12, 0.45), rot=(0, -8, -18), mat="tube_white",
              anchor="center", segments=10, rings=5)
     # only the exposed front-left wheel: the hidden three would poke through the cloth and are never seen
     x, y = -0.83, -1.45
-    lib.cyl("tyre", 0.33, 0.26, (x, y, 0.33), rot=(0, 90, 0), sides=18, bevel=0.06, mat="plastic_black",
+    cz = 0.33 - (x * x + y * y) / 56  # sunk onto the R = 28 ground
+    lib.cyl("tyre", 0.33, 0.26, (x, y, cz), rot=(0, 90, 0), sides=18, bevel=0.06, mat="plastic_black",
             anchor="center")
-    lib.cyl("rim", 0.22, 0.27, (x, y, 0.33), rot=(0, 90, 0), sides=14, bevel=0.02, mat="slate", anchor="center")
+    lib.cyl("rim", 0.22, 0.27, (x, y, cz), rot=(0, 90, 0), sides=14, bevel=0.02, mat="slate", anchor="center")
     fx, fy = -0.83 - 0.14, -1.45
     for k in range(6):
         a = k * math.tau / 6
-        lib.box("spoke", (0.03, 0.05, 0.19), (fx, fy, 0.33), rot=(math.degrees(a), 0, 0), bevel=0.01,
+        lib.box("spoke", (0.03, 0.05, 0.19), (fx, fy, cz), rot=(math.degrees(a), 0, 0), bevel=0.01,
                 mat="steel", anchor="center")
-    lib.cyl("lock", 0.05, 0.04, (fx - 0.01, fy, 0.33), rot=(0, 90, 0), sides=6, bevel=0.01, mat="cloth_red",
+    lib.cyl("lock", 0.05, 0.04, (fx - 0.01, fy, cz), rot=(0, 90, 0), sides=6, bevel=0.01, mat="cloth_red",
             anchor="center")
-    lib.box("caliper", (0.05, 0.12, 0.1), (fx + 0.04, fy + 0.13, 0.4), bevel=0.02, mat="auto_yellow",
+    lib.box("caliper", (0.05, 0.12, 0.1), (fx + 0.04, fy + 0.13, cz + 0.07), bevel=0.02, mat="auto_yellow",
             anchor="center")
+
+
+def cols():
+    """Terraced collider boxes under the cloth: for each level, the box round everything of the cover that stands that
+    high. Levels 0.1 apart, under the walker's step, so the cat walks up the dome."""
+    pts = [(x, y, height(x, y)) for x in (i * 0.02 - BW for i in range(93)) for y in (j * 0.02 - 2.24 for j in range(225))]
+    def terrace(name, h, y0=-2.3, y1=2.3, top=None):
+        up = [(x, y) for x, y, z in pts if z >= h and y0 <= y < y1]
+        xa, xb = min(x for x, _ in up), max(x for x, _ in up)
+        ya, yb = min(y for _, y in up), max(y for _, y in up)
+        lib.collider_box(name, (xb - xa, yb - ya, top or h), ((xa + xb) / 2, (ya + yb) / 2, 0))
+
+    for h in (0.45, 0.55, 0.65, 0.75, 0.85, 0.95, 1.05):
+        terrace(f"cover_{round(h * 100)}", h, y1=1.5 if h > 0.8 else 2.3)
+    # the wing is a sharp tent: terraces on it would be too narrow to step, so one box, a jump up from the deck
+    terrace("wing", 0.97, 1.5, 2.3, top=1.03)
 
 
 def main():
@@ -149,13 +167,12 @@ def main():
     lib.join(static, "car")
 
     lib.point("pagani", (-1.15, -1.75, 0.4), "card", "Something under a cover", 1.8)
-    lib.collider_box("body", (2.0, 4.6, 0.72), (0, 0, 0))
-    lib.collider_box("cabin", (1.2, 1.9, 0.42), (0, 0.0, 0.7))
-    lib.collider_box("wing", (1.9, 0.36, 0.25), (0, 1.95, 0.88))
+    cols()
 
     lib.render_preview(f"tools/blender/out/previews/{NAME}_corner", views=("iso_fl", "front"),
                        focus=((-0.8, -1.7, 0.45), 0.75))
     lib.render_preview(f"tools/blender/out/previews/{NAME}", views=("iso_fl",))
+    col_preview(f"tools/blender/out/previews/{NAME}_cols", views=("iso_fl", "side"))
     lib.finish(NAME)
 
 

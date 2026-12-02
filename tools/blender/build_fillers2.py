@@ -34,7 +34,7 @@ ROLES = {
     "g": dict(paint_wall="#d9e7df", paint_band="#3f8a64", paint_trim="#8fb9c9", paint_door="#3b5f86"),
     "h": dict(paint_wall="#c97b5e", paint_band="#5e3326", paint_trim="#ecd3a2", paint_door="#4a2e1f"),
 }
-lib.PALETTE.update(saree_pink="#d8457e", peel="#e8c9a0", plus_green="#36d27a")
+lib.PALETTE.update(counter_glass="#cfe8f0", saree_pink="#d8457e", peel="#e8c9a0", plus_green="#36d27a")
 
 
 def arc(cx, cz, r, a0, a1, n):
@@ -86,7 +86,7 @@ def glow_box(name, parts):
 def build_f():
     """Corner sweet shop with a flat above, 7 x 6.5: open shop front behind a lit glass counter, kadhai on a
     stove at the corner, striped awning, rounded corner balcony with a drying saree, painted ad on the side."""
-    plinth(-3.5, 3.5, -3.25, 3.25, top=0.15)
+    bx(-3.5, 3.5, -3.25, 3.25, -1.2, 0.15, "slate", 0.04)  # plinth; skirt to -1.2 for R = 28 (corners 4.8 m out)
     gy0 = -1.5  # the shop's back wall; the shop is open in front of it
     bx(-3.45, 3.45, gy0, 3.15, 0.15, 3.0, W)
     bx(-3.45, -3.1, -3.15, gy0, 0.15, 3.0, W)  # west side wall of the shop
@@ -150,24 +150,42 @@ def build_f():
     for x in (-2.9, 1.9):
         add(lib.tube("awning_strut", [(x, -3.15, 2.2), (x, -3.52, 2.47)], 0.018, mat="steel"))
 
-    # the glass counter, lit from inside, with trays of sweets on top
-    bx(-2.9, 1.3, -3.1, -2.5, 0.165, 0.5, "wood_light", 0)
-    glow_box("glow_counter", [lib.box("gc", (4.1, 0.52, 0.45), (-0.8, -2.8, 0.5), mat=lib.emit("tube_white"),
-                                      bevel=0.01)])
-    bx(-2.93, 1.33, -3.13, -2.47, 0.95, 0.99, "steel", 0)
-    for x in (-2.9, -1.5, -0.1, 1.3):
-        bx(x - 0.025, x + 0.025, -3.13, -3.08, 0.5, 0.95, "steel", 0)
-    sweets = (("fur_ginger", "ball"), ("wall_mint", "barfi"), ("auto_yellow", "jalebi"), ("wood_dark", "ball"),
-              ("fur_cream", "katli"))
-    for k, (m, kind) in enumerate(sweets):
-        xc, yc, z = -2.45 + k * 0.84, -2.8, 0.99
-        bx(xc - 0.36, xc + 0.36, yc - 0.22, yc + 0.22, z, z + 0.04, "tin", 0)
-        z += 0.04
+    # the glass counter: trays of sweets on two lit shelves inside, seen through clear glass; on top only the
+    # payment-code standee and the menu card on its easel
+    bx(-2.9, 1.3, -3.1, -2.5, 0.165, 0.38, "wood_light", 0)
+    bx(-2.88, 1.28, -3.08, -2.52, 0.38, 0.40, "fur_white", 0)  # lower shelf (the counter's floor)
+    bx(-2.88, 1.28, -3.08, -2.52, 0.655, 0.67, "fur_white", 0)  # upper shelf
+    glow_box("glow_counter", [lib.box("gc", (4.1, 0.03, 0.02), (-0.8, y, z), mat=lib.emit("tube_white"), bevel=0)
+                              for y, z in ((-2.56, 0.635), (-2.545, 0.93))])  # a tube under each shelf, at the back
+    for x in (-2.9, 1.3):  # steel corner posts and the frame round the top
+        for y in (-3.1, -2.5):
+            bx(x - 0.025, x + 0.025, y - 0.025, y + 0.025, 0.38, 0.95, "steel", 0)
+    for x in (-1.5, -0.1):
+        bx(x - 0.015, x + 0.015, -3.13, -3.1, 0.38, 0.95, "steel", 0)
+    for y0, y1 in ((-3.13, -3.07), (-2.53, -2.47)):
+        bx(-2.93, 1.33, y0, y1, 0.95, 0.99, "steel", 0)
+    for x0, x1 in ((-2.93, -2.87), (1.27, 1.33)):
+        bx(x0, x1, -3.07, -2.53, 0.95, 0.99, "steel", 0)
+    gl = lib.mat("counter_glass")
+    gl.diffuse_color = (*gl.diffuse_color[:3], 0.22)
+    gl.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.22
+    gl.surface_render_method = "BLENDED"
+    bx(-2.87, 1.27, -3.07, -2.53, 0.978, 0.99, gl, 0)  # top pane, flush with the frame: things stand on it
+    bx(-2.875, 1.275, -3.105, -3.095, 0.40, 0.95, gl, 0)  # front pane
+    for x in (-2.905, 1.305):
+        bx(x - 0.005, x + 0.005, -3.075, -2.525, 0.40, 0.95, gl, 0)
+    shelves = ((0.40, (("fur_ginger", "ball"), ("wall_mint", "barfi"), ("auto_yellow", "jalebi"), ("wood_dark", "ball"),
+                       ("fur_cream", "katli"))),
+               (0.67, (("fur_white", "ball"), ("cloth_red", "barfi"), ("fur_ginger", "katli"), ("wall_pink", "barfi"),
+                       ("auto_yellow", "ball"))))
+    for z0, k, (m, kind) in [(z0, k, s) for z0, sweets in shelves for k, s in enumerate(sweets)]:
+        xc, yc, z = -2.45 + k * 0.84, -2.8, z0
+        bx(xc - 0.36, xc + 0.36, yc - 0.22, yc + 0.22, z, z + 0.03, "tin", 0)
+        z += 0.03
         if kind == "ball":
-            spots = [(dx, dy, 0) for dx in (-0.2, 0, 0.2) for dy in (-0.09, 0.09)] + [(-0.1, 0, 1), (0.1, 0, 1)]
-            for dx, dy, lv in spots:
-                add(lib.blob("sweet", (0.16, 0.16, 0.15), (xc + dx, yc + dy, z + lv * 0.12), mat=m, segments=6,
-                             rings=4))
+            for dx in (-0.2, 0, 0.2):
+                for dy in (-0.09, 0.09):
+                    add(lib.blob("sweet", (0.15, 0.15, 0.13), (xc + dx, yc + dy, z), mat=m, segments=6, rings=4))
         elif kind == "barfi":
             for dx in (-0.21, -0.07, 0.07, 0.21):
                 for dy in (-0.09, 0.09):
@@ -182,6 +200,30 @@ def build_f():
             for dx in (-0.22, -0.07, 0.08, 0.23):
                 for dy in (-0.09, 0.09):
                     add(lib.box("katli", (0.12, 0.12, 0.03), (xc + dx, yc + dy, z), rot=(0, 0, 45), mat=m, bevel=0))
+    # on the counter top: the payment-code standee (a white acrylic stand) and the menu card on a little easel
+    qx, mx, top = 0.75, -2.2, 0.99
+    bx(qx - 0.13, qx + 0.13, -2.88, -2.76, top, top + 0.02, "fur_white", 0)
+    bx(qx - 0.125, qx + 0.125, -2.835, -2.815, top + 0.02, top + 0.35, "fur_white", 0)
+    lib.sign("qr_f", (0.22, 0.3), (qx, -2.84, top + 0.185), mat="cream")  # 5 mm proud of the stand
+    lean = 14  # the menu leans back on its easel
+    sl, cl = math.sin(math.radians(lean)), math.cos(math.radians(lean))
+    add(lib.box("easel_back", (0.33, 0.012, 0.46), (mx, -2.78, top), rot=(-lean, 0, 0), mat="wood_dark", bevel=0))
+    for s in (-1, 1):
+        add(lib.tube("easel_leg", [(mx + s * 0.13, -2.69, top + 0.42), (mx + s * 0.15, -2.56, top)], 0.008,
+                     mat="wood_dark"))
+    bx(mx - 0.17, mx + 0.17, -2.86, -2.8, top, top + 0.025, "wood_dark", 0)  # the lip the card stands in
+    lib.sign("menu_f", (0.3, 0.42), (mx, -2.792 + 0.21 * sl, top + 0.025 + 0.21 * cl), rot=(-lean, 0, 0),
+             mat="cream")
+
+    # the halwai's stool beside the kadhai, at the street edge of the shop floor; he sits facing the street
+    tx, ty, seat = 2.95, -2.95, 0.165 + 0.44
+    add(lib.cyl("stool", 0.19, 0.05, (tx, ty, seat - 0.05), sides=10, mat="wood_light", bevel=0))
+    for a in (45, 135, 225, 315):
+        ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
+        add(lib.tube("stool_leg", [(tx + 0.12 * ca, ty + 0.12 * sa, seat - 0.05), (tx + 0.16 * ca, ty + 0.16 * sa, 0.165)],
+                     0.016, mat="wood_dark"))
+    lib.empty("spawn_sit_f", (tx, ty, seat))  # rot 0: facing -y, the street
+
     # back wall of the shop: shelves of sweet boxes and jars, a tube light, a calendar
     y = gy0
     for z in (1.25, 1.8):
@@ -244,6 +286,9 @@ def build_f():
     col("wall_w", -3.5, -3.1, -3.25, gy0, -1.0, 3.0)
     col("counter", -2.93, 1.33, -3.13, -2.47, -1.0, 0.99)
     col("stove", sx - 0.42, sx + 0.42, sy - 0.32, sy + 0.32, -1.0, 0.94)
+    # invisible: the cat may stand on the counter top but not get behind it, and never into the hot oil
+    col("guard_shop", -3.1, 3.5, -2.47, -2.37, -1.0, 2.8)
+    col("guard_kadhai", sx - 0.5, sx + 0.5, sy - 0.4, sy + 0.4, 0.94, 2.3)
     col("column", px - 0.2, px + 0.2, py - 0.2, py + 0.2, 0.0, 2.88)
 
 
@@ -288,6 +333,8 @@ def build_g():
     bx(0.6, 2.1, -2.0, -1.57, 0.84, 0.9, "wood_light", 0.015)
     for z in (1.0, 1.2):
         bx(0.6, 2.1, -1.6, -1.55, z, z + 0.12, "wood_light", 0.01)
+    for x in (0.6, 2.04):  # end posts that carry the backrest slats
+        bx(x, x + 0.06, -1.6, -1.55, 0.88, 1.32, "wood_light", 0.01)
     # steel water cooler with two taps and a chained glass
     bx(2.45, 3.05, -2.0, -1.55, 0.415, 1.45, "tin", 0.04)
     bx(2.5, 3.0, -1.95, -1.6, 1.45, 1.5, "steel", 0.02)
@@ -307,9 +354,10 @@ def build_g():
         lib.box("plus_v2", (0.03, 0.14, 0.44), (gx + 0.29, gy, gz), anchor="center", mat="plus_green", bevel=0),
         lib.box("plus_h2", (0.03, 0.14, 0.14), (gx + 0.29, gy, gz), anchor="center", mat="plus_green", bevel=0)])
     bx(gx - 0.05, gx + 0.05, gy + 0.11, -3.05, gz - 0.05, gz + 0.05, "steel", 0)
+    bpy.data.objects["sign_shop_g"].location.y -= 0.004  # off the board's face
 
     # in front: a hand pump on its platform with a bucket, a big potted plant
-    bx(2.25, 3.5, -3.6, -3.02, -0.4, 0.1, "concrete", 0.03)
+    bx(2.25, 3.5, -3.6, -3.02, -0.5, 0.1, "concrete", 0.03)
     pxp, pyp = 2.95, -3.3
     add(lib.cyl("pump", 0.09, 0.62, (pxp, pyp, 0.1), sides=10, mat="tarp_blue", bevel=0.02))
     bx(pxp - 0.12, pxp + 0.12, pyp - 0.12, pyp + 0.12, 0.1, 0.2, "tarp_blue", 0.02)
@@ -318,9 +366,11 @@ def build_g():
                  mat="tarp_blue"))
     add(lib.tube("handle", [(pxp + 0.05, pyp, 0.96), (pxp + 0.5, pyp, 1.22)], 0.03, mat="steel"))
     add(lib.cyl("bucket", 0.13, 0.26, (pxp - 0.42, pyp, 0.1), radius_top=0.16, mat="tin", sides=10, bevel=0.02))
-    plant_pot(-3.15, -3.3, 0.0, 1.5, "leaf_dark")
+    bx(-3.45, -2.85, -3.6, -3.0, -0.5, 0.02, "concrete", 0.03)  # a pad that carries the pot to the true ground
+    plant_pot(-3.15, -3.3, 0.02, 1.5, "leaf_dark")
 
-    # sides and back
+    # sides and back (the faces were last set to the parapet outline: put them back on the walls)
+    faces(x0, x1, y0, y1)
     for u, lit in ((-1.8, True), (1.8, False)):
         window("n", u, 1.3, 0.9, 1.1, lit, 0.15)
     window("e", 0.7, 1.3, 0.8, 1.1, False, 0.15)
@@ -446,7 +496,7 @@ def build_h():
     bx(-1.0, 1.0, y0 - 0.05, y0, 4.25, 5.1, bf.GLOW, 0)  # lit room behind the arches
     bx(0.2, 0.75, y0 - 0.07, y0 - 0.05, 4.25, 5.05, "plum", 0)  # a curtain
     for x in (-1.05, -0.35, 0.35, 1.05):
-        bx(x - 0.045, x + 0.045, -3.34, -3.25, 4.25, 5.05, "wood_dark", 0)
+        bx(x - 0.045, x + 0.045, -3.34, -3.26, 4.25, 5.05, "wood_dark", 0)
         bx(x - 0.045, x + 0.045, -3.0, -2.91, 4.25, 5.05, "wood_dark", 0)
     for xc in (-0.7, 0.0, 0.7):
         add(lib.extrude("jh_arch", [(-0.31, 0), (-0.27, 0)] + arc(0, 0, 0.27, 180, 0, 6)[1:-1] +
@@ -457,7 +507,7 @@ def build_h():
     bx(-1.2, 1.2, -3.42, y0, 5.06, 5.14, "wood_dark", 0.02)
     roof_pts = [(-0.05, 0), (0.95, 0), (0.9, 0.14), (0.74, 0.3), (0.5, 0.42), (0.22, 0.47), (-0.05, 0.47)]
     add(lib.extrude("bangla", roof_pts, 2.5, (0, y0, 5.14), plane="xz", rot=(0, 0, -90), mat=T, bevel=0.02))
-    add(lib.blob("finial", (0.16, 0.16, 0.26), (0, -3.15, 5.58), mat="auto_yellow", segments=8, rings=5))
+    add(lib.blob("finial", (0.16, 0.16, 0.26), (0, -3.15, 5.54), mat="auto_yellow", segments=8, rings=5))
 
     # niche with a diya to the left of the door, the number plate to the right
     nx = -1.75

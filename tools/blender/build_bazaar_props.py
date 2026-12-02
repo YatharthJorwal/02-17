@@ -80,7 +80,7 @@ def cart():
                      bevel=0, mat="wood_dark"))
     for x in (-0.6, 0.65):
         p.append(lib.cyl("axle", 0.025, 1.24, (x, 0, 0.25), rot=(90, 0, 0), sides=6, bevel=0, anchor="center", mat="steel"))
-        p.append(lib.box("axle_block", (0.08, 0.86, 0.1), (x, 0, BED - 0.3), bevel=0, mat="wood_dark"))
+        p.append(lib.box("axle_block", (0.08, 0.86, 0.15), (x, 0, BED - 0.3), bevel=0, mat="wood_dark"))
         for y in (-0.62, 0.62):
             p += wheel(x, y)
     return p
@@ -227,6 +227,11 @@ def build_sacks():
 
 # ---------------------------------------------------------------- light string
 
+def sink(d):
+    """How far the ground has curved away from z = 0 at distance d (planet R = 28)."""
+    return d * d / 56
+
+
 def build_light_string():
     name = "light_string"
     lib.reset()
@@ -238,12 +243,13 @@ def build_light_string():
         p += bamboo("pole", x, 0, -0.5, 3.85, 0.055, 5)
         p.append(lib.blob("pole_cap", (0.13, 0.13, 0.08), (x, 0, 3.82), mat="wood_light", segments=8, rings=4))
         p.append(lib.tube("lashing", ring(x, 0, 3.38, 0.07, 8), 0.018, sides=4, mat="cloth_red"))
-        p.append(lib.tube("guy", [(x, 0, 3.6), (x + sx * 0.8, 0.1, -0.05)], 0.008, sides=4, mat="cream"))
-        p.append(lib.cyl("peg", 0.025, 0.25, (x + sx * 0.8, 0.1, -0.15), sides=6, mat="wood_dark"))
+        p.append(lib.tube("guy", [(x, 0, 3.6), (x + sx * 0.8, 0.1, -0.05 - sink(x + sx * 0.8))], 0.008, sides=4, mat="cream"))
+        p.append(lib.cyl("peg", 0.025, 0.25, (x + sx * 0.8, 0.1, -0.15 - sink(x + sx * 0.8)), sides=6, mat="wood_dark"))
         # a few bricks propping the foot
         for k in range(3):
             ang = k * TAU / 3 + 0.4
-            p.append(lib.box("brick", (0.22, 0.11, 0.08), (x + 0.12 * math.cos(ang), 0.12 * math.sin(ang), -0.04),
+            bx = x + 0.12 * math.cos(ang)
+            p.append(lib.box("brick", (0.22, 0.11, 0.08), (bx, 0.12 * math.sin(ang), -0.04 - sink(abs(bx) + 0.1)),
                              rot=(0, 0, math.degrees(ang) + 90), bevel=0.012, mat="terracotta"))
     pts = lib.sag(a, b, 0.5, n=16)
     p.append(lib.tube("wire", pts, 0.012, sides=4, mat="plastic_black"))
@@ -268,30 +274,71 @@ def build_light_string():
 
 # ---------------------------------------------------------------- basket
 
+def bowl(name, profile, sides, mat):
+    """A lathed open vessel: (r, z) points from the outer bottom, up over the lip and down to the inner floor.
+    The first and last points sit on the axis (r 0), so it is closed and has a real inside."""
+    import bmesh
+    bm = bmesh.new()
+    rings = []
+    for r, z in profile:
+        if r == 0:
+            rings.append([bm.verts.new((0, 0, z))])
+        else:
+            rings.append([bm.verts.new((r * math.cos(k * TAU / sides), r * math.sin(k * TAU / sides), z))
+                          for k in range(sides)])
+    for a, b in zip(rings, rings[1:]):
+        for k in range(sides):
+            if len(a) == 1:
+                bm.faces.new((a[0], b[(k + 1) % sides], b[k]))
+            elif len(b) == 1:
+                bm.faces.new((a[k], a[(k + 1) % sides], b[0]))
+            else:
+                bm.faces.new((a[k], a[(k + 1) % sides], b[(k + 1) % sides], b[k]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return lib._mesh(name, bm, (0, 0, 0), (0, 0, 0), None, 0.01, mat, None, {})
+
+
+FLOOR = 0.035  # top of the basket's inner floor and of its base collider
+
+
 def build_basket():
+    """The cane basket alone is dyn_basket (a low base collider only, so its fruit spills when it is knocked);
+    seven loose lemons heaped inside the rim, each its own ball."""
     name = "basket"
     lib.reset()
     lib.asset(name, kind="prop")
-    p = [lib.cyl("weave", 0.17, 0.17, (0, 0, 0), radius_top=0.22, sides=14, bevel=0.02, mat="cane"),
+    p = [bowl("weave", [(0, 0), (0.17, 0), (0.22, 0.17), (0.195, 0.17), (0.15, FLOOR), (0, FLOOR)], 14, "cane"),
          lib.tube("lip", ring(0, 0, 0.17, 0.22, 14), 0.022, sides=6, mat="wood_light"),
          lib.tube("band", ring(0, 0, 0.07, 0.19, 14), 0.012, sides=4, mat="wood_dark")]
     for k in range(7):
         a = k * TAU / 7
         p.append(lib.tube("rib", [(0.17 * math.cos(a), 0.17 * math.sin(a), 0.01),
                                   (0.222 * math.cos(a), 0.222 * math.sin(a), 0.165)], 0.01, sides=4, mat="wood_dark"))
-    p.append(lib.blob("lemon_bed", (0.4, 0.4, 0.08), (0, 0, 0.12), mat="wall_ochre", segments=10, rings=4))
-    # lemons in two rings and one on top, so the heap reads as fruit, not as a pie
-    rings_ = [(0.15, 9, 0.15), (0.07, 5, 0.2), (0.0, 1, 0.25)]
-    i = 0
-    for r, n, z in rings_:
-        for k in range(n):
-            a = k * TAU / n + r * 7
-            p.append(lib.blob("lemon", (0.1, 0.08, 0.08), (r * math.cos(a), r * math.sin(a), z),
-                              rot=(0, 0, 50 * i), mat="lemon", segments=8, rings=4))
-            i += 1
-    p.append(lib.blob("leaf", (0.12, 0.05, 0.02), (0.05, -0.04, 0.33), rot=(0, 15, 30), mat="leaf_light",
+    p.append(lib.blob("leaf", (0.12, 0.05, 0.02), (0.13, -0.1, 0.12), rot=(0, 25, 30), mat="leaf_light",
                       segments=6, rings=3))
-    lib.dyn(lib.join(p, "dyn_basket"), 1.2, shape="hull")
+    obj = lib.dyn(lib.join(p, "dyn_basket"), 1.2)
+    # Colliders. The walls are 0.26 high: taller than the cat's 0.22 autostep, so a running cat shoves the basket
+    # instead of climbing on. They are short pieces with the corners left open (0.11 wide, wider than a lemon, too
+    # narrow for the cat's ball), so a knocked basket spills. The floor is three equal slabs: the engine splits the
+    # mass evenly over the colliders and a bottom-heavy basket tips where an even one only slides.
+    W, T, TOP, L = 0.18, 0.02, 0.26, 0.12
+    cols = [lib.collider_box(f"basket_base{i}", (0.22, 0.22, FLOOR)) for i in ("", "_b", "_c")]
+    for s, e in ((-1, "l"), (1, "r")):
+        cols.append(lib.collider_box(f"basket_wall_{e}", (T, L, TOP - FLOOR), (s * W, 0, FLOOR)))
+    for s, e in ((-1, "f"), (1, "b")):
+        cols.append(lib.collider_box(f"basket_wall_{e}", (L, T, TOP - FLOOR), (0, s * W, FLOOR)))
+    lib.set_parent(cols, obj)
+    # lemons: ball colliders of radius 0.05 (half their longest side). One in the middle and four round it on the
+    # floor (centres 0.1 apart: touching), two more each sitting in the pocket between the middle one and two of
+    # the ring, just clear of all three. Nothing starts overlapping, so nothing jumps when the engine wakes it.
+    z0 = FLOOR + 0.051
+    dz = math.sqrt(0.1 ** 2 - 0.05 ** 2 - 0.05 ** 2) + 0.003
+    spots = [(0, 0, z0)] + [(0.102 * math.cos(k * TAU / 4), 0.102 * math.sin(k * TAU / 4), z0) for k in range(4)]
+    spots += [(0.05, 0.05, z0 + dz), (-0.05, -0.05, z0 + dz)]
+    for i, (x, y, z) in enumerate(spots, 1):
+        lemon = lib.blob(f"lemon_{i}", (0.1, 0.08, 0.08), (x, y, z), rot=(0, 0, 50 * i), mat="lemon",
+                         anchor="center", segments=8, rings=4)
+        lib.dyn(lemon, 0.08, shape="ball")
     lib.finish(name)
 
 
@@ -373,8 +420,9 @@ def build_arrow_sign():
     lib.reset()
     lib.asset(name, kind="prop")
     BZ, BH, BY = 0.83, 0.28, -0.02  # board centre height, shaft height, board centre y (in front of the post)
-    p = [lib.cyl("foot_tin", 0.21, 0.16, (0, 0, 0), sides=12, bevel=0.02, mat="tarp_blue"),
-         lib.cyl("foot_cement", 0.19, 0.02, (0, 0, 0.155), sides=12, bevel=0, mat="concrete"),
+    # a square foot (a cement block in a square tin), so a fallen board lies still instead of rolling about
+    p = [lib.box("foot_tin", (0.42, 0.42, 0.16), (0, 0, 0), bevel=0.02, mat="tarp_blue"),
+         lib.box("foot_cement", (0.38, 0.38, 0.02), (0, 0, 0.155), bevel=0, mat="concrete"),
          lib.box("post", (0.07, 0.07, BZ - 0.13), (0, 0.035, 0.17), bevel=0.015, mat="wood_dark")]
     # arrow board pointing +X, hand cut: shaft -0.43..0.25, head to 0.47
     pts = [(-0.43, -BH / 2), (0.25, -BH / 2), (0.25, -0.21), (0.47, 0.0), (0.25, 0.21), (0.25, BH / 2),

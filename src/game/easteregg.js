@@ -19,6 +19,7 @@ export function createEasterEgg(app, { onSolved, onFirstKey }) {
   let typed = 0;
   let walked = 0;
   let solvedAt = -1;
+  let cardDue = false; // the card waits for the replies, and for the cat to be back in play
   let drawn = '';
   let wasOn = false;
 
@@ -75,9 +76,11 @@ export function createEasterEgg(app, { onSolved, onFirstKey }) {
         }
         if (typed === TERMINAL.target.length) {
           solvedAt = app.time.elapsed;
-          setTimeout(() => onSolved?.(), TERMINAL.reply.length * 700 + 500);
+          cardDue = true;
         }
       }
+      // onSolved returns false while it cannot show the card (not in play): try again next frame
+      if (cardDue && app.time.elapsed - solvedAt > TERMINAL.reply.length * 0.7 + 0.5) cardDue = onSolved?.() === false;
       wasOn = on;
       _last.copy(walker.position);
       draw();
@@ -86,6 +89,7 @@ export function createEasterEgg(app, { onSolved, onFirstKey }) {
       typed = 0;
       walked = 0;
       solvedAt = -1;
+      cardDue = false;
     },
     get solved() {
       return solvedAt >= 0;

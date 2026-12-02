@@ -124,7 +124,7 @@ def build_frame(stall, fr, patches, bulb_x, slate_x, flicker):
                  mat="jute")
     lib.box("slate_frame", (0.56, 0.025, 0.41), (slate_x, -YP - 0.01, sz), bevel=0.008, anchor="center",
             mat="wood_dark")
-    lib.sign(stall, (0.5, 0.35), (slate_x, -YP - 0.024, sz), mat="plastic_black")
+    lib.sign(stall, (0.5, 0.35), (slate_x, -YP - 0.034, sz), mat="plastic_black")
 
 
 def table(x, y, w, d, zfront, zback, legs="wood_dark", top="wood_light", lip=True):
@@ -170,7 +170,7 @@ def loose(obj, name, mass, **kw):
 
 def basket(x, y, r, h, fill, z=-0.05):
     lib.cyl("basket", r * 0.82, h, (x, y, z), radius_top=r, sides=10, bevel=0, mat="jute")
-    lib.cyl("basket_rim", r + 0.012, 0.03, (x, y, z + h - 0.03), sides=10, bevel=0, mat="wood_light")
+    lib.cyl("basket_rim", r + 0.012, 0.03, (x, y, z + h - 0.02), sides=10, bevel=0, mat="wood_light")
     lib.blob("basket_fill", (2 * r - 0.03, 2 * r - 0.03, 0.12), (x, y, z + h - 0.07), mat=fill, segments=10, rings=5)
 
 
@@ -223,8 +223,8 @@ def build_a(rng):
 
 def crate(x, y, z, w=0.52, d=0.38, h=0.28, rot=0, fill=None, rng=None, item=None):
     parts = []
-    for cx in (-w / 2 + 0.025, w / 2 - 0.025):
-        for cy in (-d / 2 + 0.025, d / 2 - 0.025):
+    for cx in (-w / 2 + 0.03, w / 2 - 0.03):  # posts inset so no face lies in a slat's plane
+        for cy in (-d / 2 + 0.03, d / 2 - 0.03):
             parts.append(lib.box("crate_post", (0.05, 0.05, h), (cx, cy, 0), bevel=0, mat="wood_dark"))
     for sz in (0.03, h - 0.09):
         for cy in (-d / 2, d / 2):
@@ -344,8 +344,8 @@ def build_c(rng):
     # board of bangles: velvet board leaning back, pegs of stacked bangles seen end-on as rings
     def board(pv):
         ps = [lib.box("bangle_board", (0.8, 0.04, 0.56), (0, 0, 0), bevel=0.01, mat="cloth_red", parent=pv),
-              lib.box("bangle_frame", (0.86, 0.035, 0.05), (0, 0.004, 0.55), bevel=0, mat="wood_dark", parent=pv),
-              lib.box("bangle_frame", (0.86, 0.035, 0.05), (0, 0.004, -0.02), bevel=0, mat="wood_dark", parent=pv)]
+              lib.box("bangle_frame", (0.86, 0.05, 0.05), (0, 0.0, 0.55), bevel=0, mat="wood_dark", parent=pv),
+              lib.box("bangle_frame", (0.86, 0.05, 0.05), (0, 0.0, -0.02), bevel=0, mat="wood_dark", parent=pv)]
         bc = ("auto_yellow", "screen_blue_dull", "leaf_light", "wall_pink", "lavender", "fur_white", "orange_fruit",
               "tarp_blue", "wall_mint", "auto_yellow", "cloth_red_dark", "plum")
         for row in range(3):
@@ -353,9 +353,9 @@ def build_c(rng):
                 c = bc[row * 4 + col]
                 c = {"screen_blue_dull": "wall_sky", "cloth_red_dark": "melon_red"}.get(c, c)
                 x, z = -0.28 + col * 0.187, 0.1 + row * 0.17
-                ps.append(lib.cyl("bangles", 0.062, 0.07, (x, -0.055, z), rot=(90, 0, 0), sides=10, bevel=0,
+                ps.append(lib.cyl("bangles", 0.062, 0.07, (x, -0.048, z), rot=(90, 0, 0), sides=10, bevel=0,
                                   anchor="center", mat=c, parent=pv))
-                ps.append(lib.cyl("bangle_hole", 0.036, 0.074, (x, -0.056, z), rot=(90, 0, 0), sides=6, bevel=0,
+                ps.append(lib.cyl("bangle_hole", 0.036, 0.084, (x, -0.049, z), rot=(90, 0, 0), sides=6, bevel=0,
                                   anchor="center", mat="cloth_red", parent=pv))
         ps.append(lib.box("board_strut", (0.05, 0.3, 0.04), (0, 0.15, 0.0), rot=(-30, 0, 0), bevel=0,
                           mat="wood_dark", parent=pv))
@@ -376,7 +376,7 @@ def build_c(rng):
         length = 0.78 + 0.08 * (k % 2)
         zig_strip("dupatta", x, -YP - 0.06, z + 0.02, 0.24, length, c)
         zig_strip("dupatta_fold", x, -YP - 0.02, z + 0.02, 0.24, 0.22, c, n=4)
-        lib.box("dupatta_hem", (0.25, 0.06, 0.05), (x, -YP - 0.05, z + 0.02 - length), bevel=0, mat=h)
+        lib.box("dupatta_hem", (0.25, 0.06, 0.05), (x, -YP - 0.05, z + 0.02 - length - 0.012), bevel=0, mat=h)
     # a bangle box, a folded bolt and one bangle, loose at the front
     parts = [lib.box("bangle_box", (0.2, 0.14, 0.07), (-0.28, -0.84, zt), bevel=0.01, mat="wood_light")]
     for k, (dx, m) in enumerate(((-0.045, "auto_yellow"), (0.045, "cloth_red"))):
@@ -401,7 +401,7 @@ def build_d(rng):
     lib.box("counter_body", (cw, cd, T - 0.04 + 0.1), (cx, cy, -0.1), bevel=0.02, mat="wood_light")
     lib.box("counter_top", (cw + 0.06, cd + 0.06, 0.04), (cx, cy, T - 0.04), bevel=0.01, mat="tin")
     lib.box("counter_panel", (cw - 0.1, 0.02, 0.5), (cx, cy - cd / 2 - 0.005, 0.12), bevel=0, mat="cloth_red")
-    lib.box("counter_stripe", (cw - 0.1, 0.025, 0.06), (cx, cy - cd / 2 - 0.007, 0.5), bevel=0, mat="auto_yellow")
+    lib.box("counter_stripe", (cw - 0.12, 0.025, 0.06), (cx, cy - cd / 2 - 0.012, 0.5), bevel=0, mat="auto_yellow")
     # glass case on the left with samosas and jalebis
     gx, gy = -0.82, -0.6
     lib.box("case_base", (0.56, 0.38, 0.03), (gx, gy, T), bevel=0, mat="wood_dark")
@@ -410,7 +410,7 @@ def build_d(rng):
             lib.box("case_post", (0.025, 0.025, 0.3), (gx + dx, gy + dy, T + 0.03), bevel=0, mat="steel")
     lib.box("case_top", (0.56, 0.38, 0.02), (gx, gy, T + 0.33), bevel=0, mat="glass")
     lib.box("case_back", (0.52, 0.015, 0.3), (gx, gy + 0.17, T + 0.03), bevel=0, mat="glass")
-    lib.box("case_front", (0.52, 0.015, 0.1), (gx, gy - 0.175, T + 0.03), bevel=0, mat="glass")
+    lib.box("case_front", (0.52, 0.015, 0.1), (gx, gy - 0.18, T + 0.03), bevel=0, mat="glass")
     for k in range(7):
         x = gx - 0.18 + (k % 4) * 0.11 + (0.05 if k >= 4 else 0)
         y = gy - 0.06 + (0.12 if k >= 4 else 0)
@@ -428,7 +428,7 @@ def build_d(rng):
         lib.cyl("plates_rim", 0.15, 0.012, (x, y, T + h), sides=12, bevel=0, mat="tin")
     for x, m in ((-0.06, "leaf_light"), (0.1, "wood_dark")):
         lib.cyl("bowl", 0.06, 0.06, (x, -0.76, T), radius_top=0.075, sides=10, bevel=0, mat="steel")
-        lib.cyl("chutney", 0.068, 0.01, (x, -0.76, T + 0.05), sides=10, bevel=0, mat=m)
+        lib.cyl("chutney", 0.068, 0.01, (x, -0.76, T + 0.056), sides=10, bevel=0, mat=m)
     lib.cyl("pakora_tray", 0.16, 0.02, (0.05, -0.52, T), sides=12, bevel=0, mat="steel")
     heap(rng, 0.05, -0.52, lambda y: T + 0.05, 0, (0.26, 0.24, 0.07), "wall_ochre", "wall_ochre",
          (0.07, 0.06, 0.05), 6, seg=(6, 4))

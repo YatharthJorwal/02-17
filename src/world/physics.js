@@ -6,6 +6,7 @@ import { PLANET_RADIUS } from '../content/layout.js';
 import { applyFieldGravity } from './gravity.js';
 
 const GRAVITY = 20;
+const SLIDE_DRAG = 6; // linear damping of a `slide` prop: from a run's push it comes to rest within a hand's width
 const _m = new Matrix4();
 const _inv = new Matrix4();
 const _p = new Vector3();
@@ -100,9 +101,14 @@ export function createPhysics(app) {
      * A knockable prop. Its own mesh bounds are its collider; its origin is its centre of mass.
      * It starts asleep (see `nap`): a cycle on its stand and an orange on a sloping crate stay as modelled until
      * something hits them.
+     * Extras: `mass` (kg), and `slide: 1` for a thing that must never tip (his desk chair): it cannot turn at all and
+     * drags so much that it stops when the cat stops pushing.
      */
     addDynamic(node) {
-      const body = bodyAt(RAPIER.RigidBodyDesc.dynamic().setLinearDamping(0.2).setAngularDamping(0.6), node);
+      const slide = !!node.userData.slide;
+      const desc = RAPIER.RigidBodyDesc.dynamic().setLinearDamping(slide ? SLIDE_DRAG : 0.2).setAngularDamping(0.6);
+      if (slide) desc.lockRotations();
+      const body = bodyAt(desc, node);
       const inv = node.matrixWorld.clone().invert();
       // col_ children, if any, are its shape (a chair: seat and back); otherwise its own bounds.
       const cols = node.children.filter((child) => child.name.startsWith('col_'));
@@ -152,7 +158,7 @@ export function createPhysics(app) {
           d.still = 0;
           if (stayed) {
             d.was = null;
-            d.body.sleep();
+            rest(d.body);
             continue;
           }
         }
@@ -161,7 +167,7 @@ export function createPhysics(app) {
       }
       if (!nap) applyFieldGravity(world.bodies, app.field, GRAVITY);
       world.step();
-      if (nap) for (const d of dynamics) d.body.sleep();
+      if (nap) for (const d of dynamics) rest(d.body);
       nap = false;
     },
 
@@ -180,12 +186,22 @@ export function createPhysics(app) {
       nap = true;
     },
 
-    /** @returns {{ distance: number, collider: object } | null} */
-    raycast(origin, dir, maxDist) {
-      const hit = world.castRay(new RAPIER.Ray(origin, dir), maxDist, true);
+    /**
+     * `standing` true: only things that stay where they are (not knockable props).
+     * @returns {{ distance: number, collider: object } | null}
+     */
+    raycast(origin, dir, maxDist, standing = false) {
+      const hit = world.castRay(new RAPIER.Ray(origin, dir), maxDist, true, standing ? RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC : undefined);
       return hit ? { distance: hit.timeOfImpact ?? hit.toi, collider: hit.collider } : null;
     },
   };
+
+  // Asleep, and with no pull left on it. applyFieldGravity leaves a sleeping body's last force where it was, and the cat
+  // leaning on a sleeping prop makes Rapier move it by that force without its contacts: it sank through the ground.
+  function rest(body) {
+    body.resetForces(false);
+    body.sleep();
+  }
 
   function resetOne(d) {
     d.body.setTranslation(d.startP, true);

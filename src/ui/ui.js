@@ -47,6 +47,7 @@ const HTML = /* html */ `
     <span><kbd>M</kbd> meow</span>
   </div>
   <div class="speeches"></div>
+  <div class="pin" aria-hidden="true"><i></i><i></i><b></b></div>
   <div class="label"><div class="label__in"><span></span><kbd>E</kbd></div></div>
   <div class="bubble"><i></i><i></i><div class="bubble__in"><span></span></div></div>
   <div class="card" role="dialog" aria-modal="false" aria-labelledby="card-title">
@@ -71,6 +72,7 @@ export function createUI(app) {
   const bubbleText = $('.bubble__in span');
   const card = $('.card');
   const hints = $('.hints');
+  const pinEl = $('.pin');
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   // ---- the time ----
@@ -111,6 +113,14 @@ export function createUI(app) {
   // ---- anchored things ----
   let labelAnchor = null;
   let bubbleAnchor = null;
+  let pinAnchor = null;
+  let pinDone = null;
+  function unpin() {
+    pinEl.classList.remove('on');
+    pinAnchor = null;
+    pinDone?.();
+    pinDone = null;
+  }
   // park: when the anchor is out of view (the cat looking out of the window), sit at the bottom of the screen instead
   function pin(el, anchor, park = false) {
     _v.copy(anchor()).project(app.camera);
@@ -298,6 +308,22 @@ export function createUI(app) {
       },
     },
 
+    /**
+     * A ring pulses on a spot in the world for a beat (Begin: where the cat is).
+     * @returns {Promise<void>} after `seconds`, or at once when unpin() is called
+     */
+    pin({ anchor, seconds = 0.9 }) {
+      unpin();
+      pinAnchor = anchor;
+      pin(pinEl, anchor);
+      pinEl.classList.add('on');
+      return new Promise((resolve) => {
+        const timer = setTimeout(unpin, seconds * 1000);
+        pinDone = () => (clearTimeout(timer), resolve());
+      });
+    },
+    unpin,
+
     /** A person says something: a small bubble over their head. The same id replaces its last line. */
     speech,
     clearSpeech() {
@@ -307,6 +333,7 @@ export function createUI(app) {
     /** Once a frame, after the camera has moved. */
     update() {
       if (labelAnchor) pin(label, labelAnchor);
+      if (pinAnchor) pin(pinEl, pinAnchor);
       for (const s of speeches.values()) {
         if (!s.until) continue;
         if (app.time.elapsed > s.until) {

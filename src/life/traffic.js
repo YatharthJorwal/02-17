@@ -12,6 +12,11 @@ const _fwd = new Vector3();
 const _right = new Vector3();
 const _basis = new Matrix4();
 const _size = new Vector3();
+const _was = new Matrix4();
+const _down = new Vector3();
+const _from = new Vector3();
+const _carry = new Vector3();
+const RIDE_RAY = 0.4; // m below the cat's centre: what it stands on
 
 // Stands in until the model exists: the 3 x 1.4 x 1.2 box the brief asks for, with a collider.
 function placeholder(paint) {
@@ -54,12 +59,23 @@ export function createTraffic(app, TRAFFIC) {
     return { id: car.id, car, root, body: parts.byName.body, wheels, collider: app.physics.addMover(root, parts.colliders), drawn: car.s, pitch: 0 };
   });
 
+  // The vehicle the cat stands on, or null: a short ray straight down from under the ball hits one of its colliders.
+  function ridden() {
+    const walker = app.cat?.walker;
+    if (!walker?.grounded) return null;
+    _down.copy(walker.up).negate();
+    _from.copy(walker.position).addScaledVector(_down, walker.radius + 0.01); // start below the ball: miss the cat itself
+    const body = app.physics.raycast(_from, _down, RIDE_RAY - walker.radius - 0.01)?.collider.parent();
+    if (body) for (const v of vehicles) if (v.collider.handle === body.handle) return v;
+    return null;
+  }
+
   // Cat and blockers in road terms; reused every step.
   const obstacles = [];
-  function gather() {
+  function gather(rider) {
     obstacles.length = 0;
     const cat = app.cat?.walker.position;
-    if (cat) obstacles.push({ ...project(frame, PLANET_RADIUS, cat.toArray()), cat: true });
+    if (cat) obstacles.push({ ...project(frame, PLANET_RADIUS, cat.toArray()), cat: true, rider: rider?.id });
     for (const where of traffic.blockers) {
       const p = where();
       if (p) obstacles.push(project(frame, PLANET_RADIUS, p.toArray()));
@@ -82,16 +98,26 @@ export function createTraffic(app, TRAFFIC) {
       }
     },
 
-    /** Before physics.step: the colliders must be where the cars are. */
+    /** Before physics.step: the colliders must be where the cars are. A cat standing on one rides along. */
     fixedUpdate(dt) {
-      for (const id of fleet.step(dt, gather())) {
+      const rider = ridden();
+      // update() drew it between steps: the carry starts from where the last step left it
+      if (rider) place(rider.root, rider.car, rider.car.s);
+      for (const id of fleet.step(dt, gather(rider))) {
         app.audio?.play('horn');
         app.events.emit('traffic:honk', { id });
       }
       for (const v of vehicles) {
+        if (v === rider) _was.copy(v.root.matrixWorld);
         place(v.root, v.car, v.car.s);
         // physics.step only slides movers; a car on a ball also turns.
         v.collider.setRotation(v.root.quaternion, true);
+      }
+      if (rider) {
+        // The cat's point moved as part of the car: out of the car's old frame, into its new one.
+        const at = app.cat.walker.position;
+        _carry.copy(at).applyMatrix4(_was.invert()).applyMatrix4(rider.root.matrixWorld).sub(at);
+        app.cat.walker.shift(_carry);
       }
     },
 

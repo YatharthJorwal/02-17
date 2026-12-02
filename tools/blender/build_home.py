@@ -149,23 +149,25 @@ def main():
     root = lib.asset(NAME, kind="building")
 
     # ------------------------------------------------------------ ground: plinth, skirt, stoop
-    bx("f0_shell", -4.6, 4.6, -4.1, 4.1, -1.0, 0.10, "slate", 0.04)  # raised plinth + foundation skirt to -1.0
+    bx("f0_shell", -4.6, 4.6, -4.1, 4.1, -1.3, 0.10, "slate", 0.04)  # plinth + skirt to -1.3 (ground at R=28 corners)
     col("ground", -4.6, 4.6, -4.1, 4.1, -1.0, 0.10)
     for x0, x1, y0, y1 in ((-2.5, 4.3, -3.8, -2.2), (2.0, 3.1, -4.0, -3.8), (-2.7, -2.5, -3.6, -2.4)):
         bx("f0_shell", x0, x1, y0, y1, 0.08, 0.105, "terracotta", 0.005)  # red-oxide floor
-    # stoop: landing and two steps, sunk into the ground; ramp collider under them
-    bx("f0_shell", 1.7, 3.4, -4.45, -4.0, -0.7, 0.10, "concrete", 0.03)
-    bx("f0_shell", 1.75, 3.35, -4.85, -4.45, -0.7, -0.08, "concrete", 0.03)
-    bx("f0_shell", 1.8, 3.3, -5.2, -4.85, -0.7, -0.25, "concrete", 0.03)
-    bx("f0_shell", 2.15, 2.95, -4.38, -4.08, 0.10, 0.125, "cloth_red", 0.008)  # doormat
-    rise, run = 0.45, 1.2
+    # stoop: landing and three steps down to the true ground at R = 28 (d^2/56: 0.65 m at y -5.45);
+    # the landing abuts the plinth (no overlap: they would flicker)
+    bx("f0_shell", 1.7, 3.4, -4.25, -4.1, -1.3, 0.10, "concrete", 0.03)
+    for i, (y0, y1, top) in enumerate(((-4.65, -4.25, -0.09), (-5.05, -4.65, -0.31), (-5.45, -5.05, -0.53))):
+        bx("f0_shell", 1.75 + 0.05 * i, 3.35 - 0.05 * i, y0, y1, -1.3, top, "concrete", 0.03)
+    bx("f0_shell", 2.15, 2.95, -4.23, -4.05, 0.10, 0.125, "cloth_red", 0.008)  # doormat
+    # ramp from the plinth edge (y -4.1) through the treads, its foot 0.07 under the ground at y -5.7
+    rise, run = 0.875, 1.6
     ang = math.degrees(math.atan2(rise, run))
     n = (0, -math.sin(math.radians(ang)), math.cos(math.radians(ang)))
-    top_mid = (2.55, -4.0 - run / 2, 0.10 - rise / 2)
+    top_mid = (2.55, -4.1 - run / 2, 0.10 - rise / 2)
     lib.collider_box("stoop_ramp", (1.7, math.hypot(rise, run), 0.3),
                      tuple(top_mid[i] - 0.15 * n[i] for i in range(3)), rot=(ang, 0, 0), anchor="center")
     # tulsi chaura beside the stoop
-    bx("f0_shell", 3.65, 4.15, -4.7, -4.2, -0.6, 0.25, "terracotta", 0.04)
+    bx("f0_shell", 3.65, 4.15, -4.7, -4.2, -1.3, 0.25, "terracotta", 0.04)
     bx("f0_shell", 3.6, 4.2, -4.75, -4.15, 0.25, 0.33, "cream", 0.03)
     add("f0_shell", lib.cyl("tulsi_soil", 0.2, 0.05, (3.9, -4.45, 0.33), mat="wood_dark"))
     for i, (dx, dy, s) in enumerate(((0, 0, 0.34), (0.09, 0.07, 0.26), (-0.09, -0.05, 0.28), (0.03, -0.1, 0.22),
@@ -233,7 +235,7 @@ def main():
                            (-4.3, -2.7, -4.0, -3.8)):  # first-floor slab, lift shaft left open
         bx("f1_shell", x0, x1, y0, y1, 2.96, 3.10, "concrete", 0.01)
         col("slab1", x0, x1, y0, y1, 2.90, 3.10)
-    for x0, x1, y0, y1, m in ((-2.5, 4.3, -3.8, -2.2, "terracotta"), (-2.7, -2.5, -3.6, -2.4, "terracotta"),
+    for x0, x1, y0, y1, m in ((-2.5, 4.3, -3.8, -2.2, "terracotta"), (-2.69, -2.5, -3.6, -2.4, "terracotta"),
                               (-0.5, 4.3, -2.0, 3.8, "cream"), (0.6, 1.5, -2.2, -2.0, "cream")):
         bx("f1_shell", x0, x1, y0, y1, 3.08, 3.105, m, 0.005)
     bx("f0_ceil", -2.5, 4.3, -3.8, -2.2, 2.90, 2.96, "cream", 0.01)
@@ -273,12 +275,12 @@ def main():
 
     # window cooler in his east window, AC unit on the front
     cs = "f1_cutwall"
-    bx(cs, 4.5, 5.12, -0.15, 0.75, 3.92, 4.95, "tin", 0.05)
+    bx(cs, 4.51, 5.12, -0.15, 0.75, 3.92, 4.95, "tin", 0.05)  # 1 cm off the pane: no flicker
     bx(cs, 4.48, 5.15, -0.18, 0.78, 4.95, 5.03, "cream", 0.02)
     for k in range(5):
         bx(cs, 5.12, 5.15, -0.08, 0.68, 4.0 + k * 0.18, 4.1 + k * 0.18, "cream", 0.01)
     for y in (-0.05, 0.65):
-        bx(cs, 4.5, 5.1, y - 0.03, y + 0.03, 3.82, 3.88, "steel", 0.01)
+        bx(cs, 4.5, 5.1, y - 0.03, y + 0.03, 3.79, 3.85, "steel", 0.01)
     bx(cs, 1.55, 2.45, -4.4, -4.0, 4.55, 5.1, "cream", 0.04)
     add(cs, lib.cyl("ac_fan", 0.2, 0.03, (2.15, -4.4, 4.82), rot=(90, 0, 0), anchor="center", mat="plastic_black"))
     add(cs, lib.cyl("ac_hub", 0.06, 0.04, (2.15, -4.42, 4.82), rot=(90, 0, 0), anchor="center", mat="tin"))
@@ -295,7 +297,8 @@ def main():
         ps.append(bx(None, xa - 0.01, xb + 0.01, -3.68, -3.31, 1.2, 1.9, "wood_light", 0.012))
     ps.append(bx(None, 2.88, 2.97, -3.4, -3.2, 0.105, 0.17, "terracotta", 0.015))  # the brick
     # lemon-and-chilli charm hanging at the door head, outside
-    ps.append(lib.tube("thread", [(2.55, -4.1, 2.12), (2.55, -4.1, 1.62)], 0.008, sides=4, mat="cream"))
+    ps.append(lib.tube("thread", [(2.55, -3.98, 2.16), (2.55, -4.07, 2.06), (2.55, -4.07, 1.62)], 0.008, sides=4,
+                       mat="cream"))  # nailed into the door head
     ps.append(lib.blob("lemon", (0.14, 0.12, 0.16), (2.55, -4.1, 1.96), mat="auto_yellow", anchor="center"))
     for i, dx in enumerate((-0.06, -0.02, 0.02, 0.06)):
         ps.append(lib.cone("chilli", 0.03, 0.24, (2.55 + dx, -4.1, 1.88 - 0.03 * (i % 2)), rot=(180, 0, 0),
@@ -322,7 +325,7 @@ def main():
     nameplate("name_1", "f1_shell", -0.8, 4.6, floor=1)
     nameplate("name_home", "f1_part", 1.8, 4.6, floor=1, hide_in="room")
     bx("f1_shell", 0.65, 1.45, -2.75, -2.3, 3.10, 3.125, "plum", 0.008)  # his doormat, hall side
-    lib.sign("house", (0.44, 0.3), (3.75, -4.012, 1.75), mat="cream", floor=0, hide_in="hall0,lift")
+    lib.sign("house", (0.44, 0.3), (3.75, -4.02, 1.75), mat="cream", floor=0, hide_in="hall0,lift")
     bx("f0_cutwall", 3.5, 4.0, -4.01, -4.0, 1.57, 1.93, "auto_yellow", 0.003)
 
     # ------------------------------------------------------------ hall life
@@ -415,7 +418,7 @@ def main():
         add(R, lib.cyl("pot", 0.17, 0.28, (x, -3.55, 6.10), radius_top=0.21, mat="terracotta", bevel=0.03))
         add(R, lib.blob("plant", (s_, s_, s_ * 1.1), (x, -3.55, 6.34), mat="leaf_light" if x < 0 else "leaf_dark"))
     # dish on the front-right parapet
-    add(R, lib.tube("dish_pole", [(4.0, -3.55, 6.95), (4.0, -3.55, 7.45)], 0.03, mat="steel"))
+    add(R, lib.tube("dish_pole", [(4.0, -3.6, 6.10), (4.0, -3.6, 7.52)], 0.03, mat="steel"))  # from the roof into the dish
     add(R, lib.blob("dish", (0.75, 0.75, 0.16), (4.0, -3.7, 7.55), rot=(60, 0, -20), mat="tin", anchor="center"))
     add(R, lib.tube("dish_arm", [(4.0, -3.72, 7.5), (4.12, -4.05, 7.62)], 0.015, mat="steel"))
     add(R, lib.blob("lnb", (0.08, 0.1, 0.08), (4.13, -4.08, 7.63), mat="plastic_black", anchor="center"))
@@ -436,7 +439,7 @@ def main():
                       ((-4.5, -4.0, 6.6), (-5.3, -4.9, 6.3), 0.07)):
         add(R, lib.tube("cable", lib.sag(p0, p1, d), 0.018, smooth=True))
     # downpipe on the west face, one piece per floor
-    for f, z0, z1 in ((0, -0.3, 3.0), (1, 3.0, 6.1)):
+    for f, z0, z1 in ((0, -0.7, 3.0), (1, 3.0, 6.1)):
         add(f"f{f}_shell", lib.tube("downpipe", [(-4.6, 3.55, z0), (-4.6, 3.55, z1)], 0.05, sides=8, mat="cream"))
     add(R, lib.tube("downpipe", [(-4.6, 3.55, 6.1), (-4.6, 3.55, 6.5), (-4.4, 3.55, 6.62)], 0.05, sides=8,
                     smooth=True, mat="cream"))
@@ -460,7 +463,7 @@ def main():
     lib.light("hall0", (1.6, -3.0, 2.5), "tube_white", radius=4.5, intensity=1.0)
     lib.light("hall1", (-1.55, -3.0, 5.5), "tube_white", radius=4.5, intensity=1.0, flicker=1)
     lib.light("stoop", (2.55, -4.6, 2.2), "amber_window", radius=4.0, intensity=1.2)
-    lib.empty("spawn_street", (2.55, -6.6, -0.3))  # local +Y (three -Z) faces the stoop
+    lib.empty("spawn_street", (2.55, -6.6, -0.85))  # local +Y (three -Z) faces the stoop
     lib.cam("title", (11.0, -14.5, 7.0), (0.3, -1.0, 3.2), fov=35.0)
 
     # ------------------------------------------------------------ previews

@@ -391,6 +391,60 @@ kbd {
   box-shadow: 2px 3px 0 rgba(4, 5, 18, 0.5);
 }
 
+/* ---- The pin on the cat's spot while the planet turns to it (Begin, coming back from the title) ---- */
+.pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+.pin.on {
+  opacity: 1;
+}
+.pin i {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  translate: -50% -50%;
+  border: 3px solid var(--amber);
+  border-radius: 46% 54% 50% 48%;
+  filter: url(#rough);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.pin.on i {
+  animation: pin-pulse 0.7s ease-out infinite;
+}
+.pin.on i + i {
+  animation-delay: 0.35s;
+}
+.pin b {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  translate: -50% -50%;
+  background: var(--amber);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+@keyframes pin-pulse {
+  from {
+    scale: 0.3;
+    opacity: 1;
+  }
+  to {
+    scale: 1.5;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pin.on i {
+    animation: none;
+  }
+}
+
 /* ---- Paper things: label, thought bubble, card. The rough edge is an SVG filter on a backing layer. ---- */
 .label,
 .bubble {
