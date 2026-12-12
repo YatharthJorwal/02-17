@@ -50,7 +50,7 @@ export function lookKey(look = {}) {
 export const POSES = {
   stand: { angles: { shoulderL: 0.05, shoulderR: 0.05 }, move: { lean: [0.02, 4] } },
   sit: {
-    angles: { drop: -0.42, hipL: 1.5, hipR: 1.5, kneeL: 1.5, kneeR: 1.5, shoulderL: 0.3, shoulderR: 0.3, elbowL: 0.5, elbowR: 0.5 },
+    angles: { drop: -0.42, back: -0.4, hipL: 1.5, hipR: 1.5, kneeL: 1.5, kneeR: 1.5, shoulderL: 0.3, shoulderR: 0.3, elbowL: 0.5, elbowR: 0.5 },
     move: { lean: [0.02, 4] },
   },
   squat: {
@@ -67,7 +67,7 @@ export const POSES = {
   },
   sleep: {
     // slumped where they sat: chin on the chest, hands in the lap
-    angles: { drop: -0.42, hipL: 1.5, hipR: 1.5, kneeL: 1.4, kneeR: 1.6, lean: 0.45, headPitch: 0.6, headYaw: 0.25, shoulderL: 0.6, shoulderR: 0.6, elbowL: 0.8, elbowR: 0.8, eyes: 0.1 },
+    angles: { drop: -0.42, back: -0.4, hipL: 1.5, hipR: 1.5, kneeL: 1.4, kneeR: 1.6, lean: 0.45, headPitch: 0.6, headYaw: 0.25, shoulderL: 0.6, shoulderR: 0.6, elbowL: 0.8, elbowR: 0.8, eyes: 0.1 },
     move: { lean: [0.04, 5] },
   },
   phone: {
@@ -237,8 +237,9 @@ export function createPerson(byName) {
       opts.gesture = gesture;
       anglesAt(current, clock, opts, a);
       moved = 0;
-      a.headYaw = (a.headYaw ?? 0) + person.look.yaw;
-      a.headPitch = (a.headPitch ?? 0) + person.look.pitch;
+      // A nod and the glance at the cat share the same neck, including while crouched.
+      a.headYaw = Math.max(-1.05, Math.min(1.05, (a.headYaw ?? 0) + person.look.yaw));
+      a.headPitch = Math.max(-0.45, Math.min(0.68 - (a.lean ?? 0) * 0.5, (a.headPitch ?? 0) + person.look.pitch));
       for (const key in JOINTS) {
         const [name, axis, sign] = JOINTS[key];
         if (node[name]) node[name].rotation[axis] = rest[name].r[axis] + sign * (a[key] ?? 0);

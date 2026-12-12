@@ -297,6 +297,13 @@ const inBox = (asset, { x = 0, y = 0, z = 0 }, slack = 0.4) => {
 };
 
 describe('the cast', () => {
+  it('gives each neighbour and dog at least three distinct short lines', () => {
+    for (const actor of [...PEOPLE, ...DOGS]) {
+      expect(new Set(actor.lines).size, actor.id).toBeGreaterThanOrEqual(3);
+      for (const line of actor.lines) expect(line.length, actor.id).toBeLessThanOrEqual(60);
+    }
+  });
+
   const standers = [...PEOPLE.map((p) => ({ ...p, what: 'person' })), ...DOGS.map((d) => ({ ...d, what: 'dog' }))].filter((c) => c.at?.placement);
 
   it('puts everybody in a placement that exists', () => {

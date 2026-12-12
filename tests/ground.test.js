@@ -2,7 +2,7 @@
 // None of it can be seen or heard here; these tests hold the parts that are plain arithmetic.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { Mesh, PlaneGeometry } from 'three';
-import { PATCHES, ROADS } from '../src/content/layout.js';
+import { GALIS, PATCHES, ROADS } from '../src/content/layout.js';
 import { MAX_DISCS, MAX_PATHS, MAX_ROADS } from '../src/render/toon.js';
 import { KINDS, createGround, drawable } from '../src/render/ground.js';
 import { codeCells, paintSign, scribble, seeded } from '../src/render/signs.js';
@@ -14,6 +14,13 @@ afterEach(() => {
 });
 
 describe('ground patches', () => {
+  it('keeps alley paving off the milk booth, park entrances, villa drive and ring roads', () => {
+    expect(GALIS).toHaveLength(7);
+    expect(GALIS.every(g => g.to <= 12.5 && Math.abs(g.lon) > 5 && Math.abs(g.lon) < 175)).toBe(true);
+    expect(ROADS.some(r => r.kind === 'gali')).toBe(false);
+    expect(PATCHES.paths.filter(p => p.kind === 'gali')).toHaveLength(GALIS.length);
+  });
+
   it('draws 16 discs and 40 paths, in the eight kinds', () => {
     expect([MAX_DISCS, MAX_PATHS]).toEqual([16, 40]);
     expect(Object.keys(KINDS)).toEqual(['grass', 'sand', 'paving', 'path', 'gali', 'dirt', 'lawn', 'stone']);

@@ -28,7 +28,7 @@ lib.PALETTE.update({
     "orange_fruit": "#f08a24",  # oranges, pumpkin, jalebi
     "melon_red": "#e8475a",     # watermelon flesh
 })
-CLOTH = {"stall_a": "#2f6fc0", "stall_b": "#d9662e", "stall_c": "#a8345f", "stall_d": "#3f8f6e"}  # paint_cloth
+CLOTH = {"stall_fish": "#207f91", "stall_a": "#2f6fc0", "stall_b": "#d9662e", "stall_c": "#a8345f", "stall_d": "#3f8f6e"}  # paint_cloth
 PREV = "tools/blender/out/previews/"
 
 XP, YP = 1.3, 0.98      # pole positions
@@ -124,7 +124,7 @@ def build_frame(stall, fr, patches, bulb_x, slate_x, flicker):
                  mat="jute")
     lib.box("slate_frame", (0.56, 0.025, 0.41), (slate_x, -YP - 0.01, sz), bevel=0.008, anchor="center",
             mat="wood_dark")
-    lib.sign(stall, (0.5, 0.35), (slate_x, -YP - 0.034, sz), mat="plastic_black")
+    lib.sign(stall, (0.5, 0.35), (slate_x, -YP - (0.026 if stall == "stall_fish" else 0.034), sz), mat="plastic_black")
 
 
 def table(x, y, w, d, zfront, zback, legs="wood_dark", top="wood_light", lip=True):
@@ -501,7 +501,32 @@ fr_b = Frame(2.5, 2.2, 0.28, 0.03, 1.7)
 fr_c = Frame(2.55, 2.26, 0.24, 0.035, 4.1)
 fr_d = Frame(2.5, 2.22, 0.3, 0.03, 2.6)
 
+def build_fish(rng):
+    """A zinc tray of rohu on crushed ice. Only the middle fish can be taken."""
+    table(0, -0.46, 2.28, 0.87, 0.72, 0.72, top="steel")
+    lib.collider_box("counter", (2.28, 0.87, 0.84), (0, -0.46, -0.1))
+    for x in (-0.74, 0, 0.74):
+        lib.box("tray", (0.72, 0.78, 0.09), (x, -0.45, 0.72), mat="tarp_blue", bevel=0.025)
+        lib.box("ice", (0.68, 0.74, 0.045), (x, -0.45, 0.79), mat="cream", bevel=0.01)
+        for i in range(7):
+            lib.box("chip", (0.085, 0.07, 0.055), (x + rng.uniform(-0.28, 0.28), -0.75 + i * 0.1, 0.825),
+                    rot=(0, 0, rng.uniform(0, 90)), mat="wall_sky", bevel=0)
+        for j in range(3):
+            y = -0.68 + j * 0.23
+            catch = x == 0 and j == 0
+            parent = lib.empty("fish_take", (0, y, 0.895)) if catch else None
+            yy, z = (0, 0) if catch else (y, 0.895)
+            lib.blob("fish", (0.46, 0.18, 0.13), (x + 0.04, yy, z), mat="steel" if j != 1 else "wall_sky",
+                     anchor="center", segments=9, rings=5, parent=parent)
+            lib.extrude("tail", [(-0.3, -0.095), (-0.12, 0), (-0.3, 0.095)], 0.035,
+                        (x, yy, z), mat="orange_fruit", bevel=0, parent=parent)
+            lib.blob("eye", (0.044, 0.044, 0.028), (x + 0.185, yy, z + 0.045),
+                     mat="plastic_black", segments=6, rings=4, parent=parent)
+    lib.point("fish", (0, -1.02, 0.64), "fish", "Steal a fish", 1.55)
+
+
 STALLS = {
+    "stall_fish": (fr_b, build_fish, [(0.6, 0.4, 0.4, 0.3, "cream")], -0.45, 0.68, 0),
     #          frame  contents patches (x, y, w, d, colour)                                 bulb_x slate_x flicker
     "stall_a": (fr_a, build_a, [(-0.6, 0.3, 0.5, 0.42, "auto_yellow"), (0.75, -0.4, 0.36, 0.3, "cream")], 0.05, 0.72, 0),
     "stall_b": (fr_b, build_b, [(0.5, 0.45, 0.6, 0.4, "tarp_blue"), (-0.8, -0.5, 0.3, 0.3, "auto_yellow")], 0.15, 0.5, 1),

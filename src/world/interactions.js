@@ -30,7 +30,7 @@ export function createInteractions(app) {
       if (enabled) {
         for (const pt of points) {
           // A lift point that stands outside every room (the site's hoist hangs off the slab edge) is reached from inside its own building.
-          if (pt.room !== room && !(pt.kind === 'lift' && pt.room === null && pt.placement === cur?.building)) continue;
+          if (!pt.carried && pt.room !== room && !(pt.kind === 'lift' && pt.room === null && pt.placement === cur?.building)) continue;
           const d = _p.copy(pt.world).sub(cat).length();
           // Open inside the radius, stay open a little beyond it: no flicker at the edge.
           const reach = pt === interactions.focused ? pt.radius * 1.25 : pt.radius;

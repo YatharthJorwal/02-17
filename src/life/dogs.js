@@ -229,6 +229,7 @@ export function createDogs(app, dogs) {
     reset() {
       for (const d of list) {
         d.mem = freshDog();
+        d.said = 0;
         d.poked = false;
         pose(d, 0);
       }

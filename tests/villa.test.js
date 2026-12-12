@@ -48,7 +48,7 @@ function boxes(file) {
 const ALL = boxes('public/models/villa.glb');
 const zone = (id) => ALL.find((b) => b.name === `zone_${id}`);
 
-async function setup() {
+async function setup(pool = false) {
   await RAPIER.init();
   const world = new RAPIER.World({ x: 0, y: 0, z: 0 });
   world.timestep = DT;
@@ -59,17 +59,18 @@ async function setup() {
   const body = world.createRigidBody(
     RAPIER.RigidBodyDesc.fixed().setTranslation(frame.position.x, frame.position.y, frame.position.z).setRotation(frame.quaternion),
   );
-  for (const b of ALL.filter((b) => b.name.startsWith('col_')))
+  const model = pool ? boxes('public/models/villa_pool.glb') : ALL;
+  for (const b of model.filter((b) => b.name.startsWith('col_')))
     world.createCollider(
       RAPIER.ColliderDesc.cuboid(b.half.x, b.half.y, b.half.z).setTranslation(b.centre.x, b.centre.y, b.centre.z).setRotation(b.quat),
       body,
     );
   const up = new Vector3(0, 1, 0).applyQuaternion(frame.quaternion);
-  field.addZone({ id: 'villa', matrix: frame.matrixWorld.clone().multiply(zone('gravity').matrix), up });
+  if (!pool) field.addZone({ id: 'villa', matrix: frame.matrixWorld.clone().multiply(zone('gravity').matrix), up });
   world.step();
 
   // start: on the ground 3 m in front of the entrance (the front door is at z 3.2)
-  const position = field.surfacePoint(frame.localToWorld(new Vector3(-1.1, 0, 6.2)).normalize(), REST, new Vector3());
+  const position = field.surfacePoint(frame.localToWorld(pool ? new Vector3(0, 0, 3) : new Vector3(-1.1, 0, 6.2)).normalize(), REST, new Vector3());
   const walker = createWalker(RAPIER, world, { field, position });
   world.step();
   const local = () => frame.worldToLocal(walker.position.clone());
@@ -120,6 +121,25 @@ const DECK_TO_STAIR_TOP = [[-2.4, 2.7], [-2.4, -0.9], [-4.6, -2.3], [-4.6, -3.3]
 const DOWN_AND_OUT = [[0.8, -3.3], [1.0, -1.0], [-1.1, 2.5], [-1.1, 4.6], [-1.1, 6.2]];
 
 describe('the cat walks the villa', () => {
+  it('walks into and out of both long edges of the pool, standing below the waterline', async () => {
+    const { route, local } = await setup(true);
+    for (const z of [-3, 3]) {
+      route([[0, 0]]);
+      expect(local().y - REST).toBeCloseTo(0.02, 2);
+      route([[0, z]]);
+      expect(local().y).toBeLessThan(REST);
+    }
+  });
+
+  it('climbs the villa entrance off-centre and runs the widened stair both ways', async () => {
+    const { route, local } = await setup();
+    route([[-2.1, 6.2], [-2.1, 3.7], [-1.1, 3.7], ...IN_LIVING.slice(1), ...TO_DINING, [0.85, -2.92]]);
+    route([[-4.6, -2.92]], { run: true });
+    expect(local().y).toBeCloseTo(F1 + REST, 1);
+    route([[0.85, -2.92]], { run: true });
+    expect(local().y).toBeCloseTo(0.1 + REST, 1);
+  });
+
   it('in at the front, every room on both floors, the deck, and out again', async () => {
     const { walker, local, route, within } = await setup();
     expect(local().y).toBeLessThan(0);
@@ -147,11 +167,13 @@ describe('the cat walks the villa', () => {
   it('cannot fall off the open side of the stair', async () => {
     const { local, leg, route } = await setup();
     route([...IN_LIVING, ...TO_DINING, ...STAIR_FOOT, [-2.0, -3.3]]);
+    const rail = ALL.find((b) => b.name === 'col_stair_rail');
     const h = local().y;
     expect(h).toBeGreaterThan(1.3); // half way up
     for (const [x, z] of [[-2.0, 9], [-1.0, 9], [-3.0, 9]]) {
       leg(x, z, { seconds: 2, run: true });
-      expect(local().z, `pushing to (${x}, ${z})`).toBeLessThan(-2.8); // still on the stair, not in the living room
+      expect(local().z, `pushing to (${x}, ${z})`).toBeLessThan(rail.centre.z - rail.half.z - 0.15);
+      expect(local().y).toBeGreaterThan(0.8); // still on the widened stair, above the living room
       route([[-2.0, -3.3]]);
     }
   }, 30000);

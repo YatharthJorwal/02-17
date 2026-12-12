@@ -62,8 +62,8 @@ function fakeApp() {
     camera: new PerspectiveCamera(),
     planet: { placements, get: (id) => placements.get(id) },
     interactions: { points: [], on: (k, h) => (handlers[k] = h), setEnabled: vi.fn() },
-    events: { on: (e, h) => (listeners[e] = h) },
-    cat: { perch: vi.fn(), walker: { position: new Vector3(5, 28, 0), velocity: new Vector3() } },
+    events: { emit: vi.fn(), on: (e, h) => (listeners[e] = h) },
+    cat: { lookAt: vi.fn(), perch: vi.fn(), walker: { position: new Vector3(5, 28, 0), velocity: new Vector3() } },
     field: {
       upAt: (p, t) => t.copy(p).normalize(),
       surfacePoint: (d, h, t) => t.copy(d).multiplyScalar(28 + h),
@@ -90,6 +90,65 @@ describe('props: perch and milk', () => {
     expect(app.cat.perch).toHaveBeenCalledTimes(1);
   });
 
+  it('carries a single fish, eats it, restocks and resets while carrying', () => {
+    const { app, handlers } = fakeApp();
+    const counter = { placement: 'fish_stop', kind: 'fish' };
+    const tray = new Group();
+    const fish = new Group();
+    tray.add(fish);
+    fish.position.set(0, 0.895, 0.68);
+    app.cat.object = new Group();
+    const head = new Object3D();
+    head.name = 'head';
+    app.cat.object.add(head);
+    app.cat.walker.up = new Vector3(0, 1, 0);
+    app.planet.get('bench_0').parts.byName.fish_take = fish;
+    app.planet.placements.set('fish_stop', app.planet.get('bench_0'));
+    const { points } = app.interactions;
+    points.push(counter);
+    const props = createProps(app);
+    handlers.fish();
+    handlers.fish();
+    head.position.x = 3;
+    props.update(1);
+    expect(points).toHaveLength(1);
+    expect(points[0].world.x).toBeCloseTo(3);
+    expect(points[0].label).toBe('Eat fish');
+    expect(fish.parent).toBe(head);
+    handlers.bite();
+    props.update(1);
+    expect(points).toHaveLength(0);
+    expect(fish.visible).toBe(false);
+    expect(app.events.emit).toHaveBeenCalledWith('cat:ate', 'fish');
+    props.update(26);
+    expect(points).toEqual([counter]);
+    handlers.fish();
+    props.reset();
+    props.reset();
+    expect(fish.parent).toBe(tray);
+    expect(fish.position.toArray()).toEqual([0, 0.895, 0.68]);
+    expect(points).toEqual([counter]);
+  });
+
+  it('drinks a spill once and re-arms it only on reset', () => {
+    const { app, handlers, dyn } = fakeApp();
+    const props = createProps(app);
+    dyn.rotation.z = Math.PI / 2;
+    props.update(1);
+    props.update(3);
+    const pt = app.interactions.points[0];
+    handlers.drink(pt);
+    props.update(0.45);
+    expect(pt.node.scale.x).toBeCloseTo(0.275);
+    props.update(1);
+    props.update(3);
+    expect(pt.node.parent).toBe(null);
+    expect(app.interactions.points).toHaveLength(0);
+    props.reset();
+    props.update(1);
+    expect(app.interactions.points).toHaveLength(1);
+  });
+
   it('a cycle that falls over spills one growing puddle with a Milk point; reset clears it', () => {
     const { app, dyn } = fakeApp();
     const props = createProps(app);
@@ -101,7 +160,7 @@ describe('props: perch and milk', () => {
     expect(app.audio.play).toHaveBeenCalledWith('splash');
     expect(app.audio.play).toHaveBeenCalledTimes(1);
     const [pt] = app.interactions.points;
-    expect(pt).toMatchObject({ id: 'milk', kind: 'thought', label: 'Milk', placement: 'cycle_0' });
+    expect(pt).toMatchObject({ id: 'milk', kind: 'drink', label: 'Drink milk', placement: 'cycle_0' });
     expect(pt.world.length()).toBeCloseTo(28.012, 3);
     expect(pt.node.scale.x).toBeCloseTo(0.55);
     props.reset();

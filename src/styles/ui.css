@@ -20,6 +20,14 @@
   user-select: none;
   -webkit-user-select: none;
 }
+#ui[data-state='failed'] {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1em;
+  font-size: clamp(20px, 3vw, 32px);
+  background: var(--night);
+}
 :where(#ui) button {
   font: inherit;
   color: inherit;
@@ -257,6 +265,7 @@
 
 .hints {
   position: absolute;
+  right: 140px; /* leave the meow button clear when hints wrap */
   left: 22px;
   bottom: 18px;
   display: flex;
@@ -371,7 +380,8 @@ kbd {
   display: block;
   position: relative;
   translate: -50% calc(-100% - 16px);
-  max-width: 230px;
+  box-sizing: border-box;
+  max-width: min(254px, 100vw - 28px);
   padding: 4px 12px 6px;
   color: var(--ink);
   font-size: 18px;

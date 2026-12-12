@@ -510,7 +510,7 @@ def build_cabin():
     P = dict(parent=cabin)
     ps = [lib.box("floor", (1.3, 1.3, 0.08), (0, 0, -0.08), mat="slate", bevel=0.02, **P)]
     for k in range(5):  # chequer strips on the floor plate
-        ps.append(lib.box("tread", (1.2, 0.04, 0.012), (0, -0.5 + k * 0.25, 0), mat="steel", bevel=0, **P))
+        ps.append(lib.box("tread", (1.14, 0.04, 0.012), (0, -0.5 + k * 0.25, 0), mat="steel", bevel=0, **P))
     for sx in (-1, 1):
         for sy in (-1, 1):
             ps.append(lib.box("post", (0.06, 0.06, 2.1), (sx * 0.62, sy * 0.62, 0), mat="auto_yellow", bevel=0, **P))
@@ -532,6 +532,9 @@ def build_cabin():
     ps.append(lib.tube("eye", [(0.0, -0.08, 2.2), (0.0, -0.08, 2.3), (0, 0.08, 2.3), (0, 0.08, 2.2)], 0.025, sides=4,
                        mat="steel", **P))
     ps.append(lib.tube("rope", [(0, 0, 2.3), (0.05, 0, 2.75)], 0.018, sides=4, mat="plastic_black", **P))
+    # Cut away only the overhead rigging while looking straight down into the cage.
+    lib.join(ps[-3:], "hoist_roof", parent=cabin)
+    del ps[-3:]
     for z in (0.25, 1.75):
         for y in (-0.25, 0.25):
             ps.append(lib.box("shoe", (0.08, 0.12, 0.25), (0.69, y, z), mat="auto_yellow", bevel=0, **P))
@@ -556,9 +559,10 @@ def build_mast():
         add(O, lib.tube("lace", pts, 0.016, sides=4, mat="auto_yellow"))
     # head: a cathead with the sheave the rope runs over
     bx(O, x0 - 0.1, x1 + 0.1, y0 - 0.1, y1 + 0.1, zt, zt + 0.12, "auto_yellow", 0.02)
-    bx(O, x0 - 0.9, x1, 1.44, 1.56, zt + 0.12, zt + 0.24, "auto_yellow", 0.02)
-    add(O, lib.cyl("sheave", 0.16, 0.06, (x0 - 0.7, 1.5, zt + 0.1), rot=(90, 0, 0), anchor="center", sides=12,
-                   mat="plastic_black", bevel=0.01))
+    boom = bx(None, x0 - 0.9, x1, 1.44, 1.56, zt + 0.12, zt + 0.24, "auto_yellow", 0.02)
+    sheave = lib.cyl("sheave", 0.16, 0.06, (x0 - 0.7, 1.5, zt + 0.1), rot=(90, 0, 0), anchor="center", sides=12,
+                     mat="plastic_black", bevel=0.01)
+    lib.join([boom, sheave], "hoist_boom")
     # wall ties to the slab edges, routed round the cage's path
     for z in (2.8, 5.8):
         add(O, lib.tube("tie", [(5.62, y0, z), (5.62, 0.6, z), (3.95, 0.6, z)], 0.03, sides=6, mat="auto_yellow"))
@@ -588,15 +592,15 @@ def build_site_frame():
                 col(f"column{f}", x - 0.15, x + 0.15, y - 0.15, y + 0.15, z0, z1)
     for f, z in ((1, 3.10), (2, 6.10)):
         b = f"frame_f{f}"
-        rects = [(-4, 4, -3.5, 3.5)] if f == 2 else [(-4, 4, -3.5, 2.3), (-4, -1.8, 2.3, 3.5), (-0.15, 4, 2.3, 3.5),
-                                                     (-1.8, -0.15, 3.2, 3.5)]  # stair hole x -1.8..-0.15
+        rects = [(-4, 4, -3.5, 3.5)] if f == 2 else [(-4, 4, -3.5, 2.05), (-4, -0.65, 2.05, 3.5),
+                                                     (1.85, 4, 2.05, 3.5), (-0.65, 1.85, 3.15, 3.5)]
         for x0, x1, y0, y1 in rects:
             bx(b, x0, x1, y0, y1, z - 0.15, z, "concrete", 0.02)
             col(f"slab{f}", x0, x1, y0, y1, z - 0.2, z)
         for y in YS:
             bx(b, -4.0, 4.0, y - 0.13, y + 0.13, z - 0.45, z - 0.15, "concrete", 0)
         for x in XS:
-            bx(b, x - 0.13, x + 0.13, -3.5, 3.5, z - 0.45, z - 0.15, "concrete", 0)
+            bx(b, x - 0.13, x + 0.13, -3.5, 2.05 if f == 1 and x == 0 else 3.5, z - 0.45, z - 0.15, "concrete", 0)
         # kerb stubs along the slab edges, open at the hoist gate
         for x0, x1, y0, y1 in ((-3.98, 3.98, -3.48, -3.38), (-3.98, 3.98, 3.38, 3.48), (-3.98, -3.88, -3.38, 3.38),
                                (3.88, 3.98, -3.38, 0.85), (3.88, 3.98, 2.15, 3.38)):  # inset: no shared faces
@@ -608,33 +612,31 @@ def build_site_frame():
             w, d = random.uniform(0.3, 0.6), random.uniform(0.25, 0.45)
             bx(b, px - w, px + w, py - d, py + d, z, z + 0.006, "pavement", 0)
 
-    # ------------------------------------------------ the unfinished stair, barred off (too steep to walk)
-    ang = math.degrees(math.atan2(2.85, 2.2))
-    mid = (-1.3, 2.75, (0.10 + 2.95) / 2)
-    n = (-math.sin(math.radians(ang)), 0, math.cos(math.radians(ang)))
-    loc = tuple(mid[i] - 0.09 * n[i] for i in range(3))
-    add("frame_f0", lib.box("stair", (3.6, 0.8, 0.18), loc, rot=(0, -ang, 0), anchor="center", mat="concrete",
-                            bevel=0.02))
-    lib.collider_box("stair", (3.6, 0.8, 0.18), loc, rot=(0, -ang, 0), anchor="center")
-    for k in range(4):  # the first steps cast, the rest still a bare slope
-        x = -2.4 + (k + 0.5) * 0.28
-        bx("frame_f0", x - 0.14, x + 0.14, 2.35, 3.15, 0.10, 0.10 + (k + 1) * 0.3, "concrete", 0)
-    for y in (2.4, 3.1):  # bamboo barrier at the foot: posts, an X and a top rail
-        bamboo("frame_f0", (-2.65, y, 0.1), (-2.65, y, 1.4))
-    bamboo("frame_f0", (-2.68, 2.35, 0.2), (-2.68, 3.15, 1.25), 0.035)
-    bamboo("frame_f0", (-2.68, 3.15, 0.2), (-2.68, 2.35, 1.25), 0.035)
-    bamboo("frame_f0", (-2.7, 2.3, 1.3), (-2.7, 3.2, 1.3), 0.035)
-    lash("frame_f0", (-2.68, 2.75, 0.72))
-    col("stair_bar", -2.75, -2.55, 2.3, 3.2, 0.10, 1.45)
-    # rail round the hole on the first floor
-    for a, b_ in (((-1.8, 2.3), (-0.15, 2.3)), ((-1.8, 2.3), (-1.8, 3.2)), ((-0.15, 2.3), (-0.15, 3.2))):
-        for z in (3.55, 4.05):
-            bamboo("frame_f1", (a[0], a[1], z), (b_[0], b_[1], z), 0.035)
-    for x, y in ((-1.8, 2.3), (-0.15, 2.3), (-1.8, 3.2), (-0.15, 3.2)):
-        bamboo("frame_f1", (x, y, 3.1), (x, y, 4.15), 0.04)
-    col("hole_rail", -1.85, -0.1, 2.25, 2.35, 3.10, 4.1)
-    col("hole_rail", -1.85, -1.75, 2.3, 3.2, 3.10, 4.1)
-    col("hole_rail", -0.2, -0.1, 2.3, 3.2, 3.10, 4.1)
+    # Cast treads over one continuous ramp, open landings at both ends.
+    length = math.hypot(4.5, 3)
+    angle = -math.degrees(math.atan2(3, 4.5))
+    for i in range(18):
+        x = -2.65 + i * 0.25
+        bx("frame_f0", x, x + 0.25, 2.08, 3.12, 0.1, 0.1 + (i + 1) / 6, "concrete", 0.009)
+        if i:
+            col("stair_base", x, x + 0.25, 2.08, 3.12, 0.1, 0.1 + i / 6 - 0.06)
+    lib.collider_box("stair", (length, 1.04, 0.18),
+                     (-0.4 + 0.27 / length, 2.6, 1.6 - 0.405 / length),
+                     rot=(0, angle, 0), anchor="center")
+    for y in (2.08, 3.12):
+        for i in range(4):
+            x, h = -2.65 + i * 1.5, 0.1 + i
+            bamboo("frame_f0", (x, y, h), (x, y, h + 0.85), 0.03)
+        bamboo("frame_f0", (-2.65, y, 0.95), (1.85, y, 3.95), 0.035)
+        lib.collider_box("handrail_in" if y < 2.6 else "handrail_out", (length, 0.07, 0.8), (-0.4, y, 2.05),
+                         rot=(0, angle, 0), anchor="center")
+    for a, b in [((-0.65, 2.05), (1.85, 2.05)), ((-0.65, 2.05), (-0.65, 3.15))]:
+        bamboo("frame_f1", (*a, 3.1), (*a, 4.0))
+        bamboo("frame_f1", (*b, 3.1), (*b, 4.0))
+        for z in (3.5, 4.0):
+            bamboo("frame_f1", (*a, z), (*b, z), 0.035)
+    col("hole_rail", -0.7, 1.85, 2.0, 2.07, 3.1, 4.0)
+    col("hole_rail", -0.7, -0.63, 2.05, 3.15, 3.1, 4.0)
 
     # ------------------------------------------------ brick infill on the ground floor
     brickwall("frame_f0", None, "wall_back", 0.15, 1.4, 3.25, 3.45, 0.10, 2.65)  # back right, with a window hole
@@ -702,7 +704,7 @@ def build_site_frame():
         bamboo(f"frame_f{f}_cut", (xa, sy - 0.08, za), (xb, sy - 0.08, zb), 0.03)
     # walk boards at the first-floor line
     for k in range(2):
-        bx("frame_f1_cut", -3.95, 0.15, -4.2 + k * 0.3, -3.92 + k * 0.3, 3.0, 3.05, "wood_light", 0,
+        bx("frame_f1_cut", -3.95, 0.15, -4.2 + k * 0.3, -3.92 + k * 0.3, 2.99, 3.05, "wood_light", 0,
            rot=(0, 0, 0.6 - k * 1.2))
     col("board", -3.95, 0.15, -4.2, -3.55, 2.95, 3.05)
     # green safety net hanging down the west side from a bamboo pole at the roof edge
@@ -764,7 +766,10 @@ def build_site_frame():
 
     # ------------------------------------------------ zones and marks
     lib.zone("gravity", (11.9, 10.6, 10.4), (0.75, -0.5, -1.0), floor=0, kind="gravity")
-    lib.zone("s0", (7.7, 6.7, 2.55), (0, 0, 0.10), floor=0, kind="room", room="s0")
+    # The cage sits beyond the slab. Carry the same room all the way to each stop, including the threshold.
+    for i, height in enumerate(STOPS):
+        lib.zone(f"hoist_{i}", (1.55, 1.4, 3.0), (4.55, CAGE[1], height), floor=i, kind="room", room=f"s{i}")
+    lib.zone("s0", (7.7, 6.7, 3.0), (0, 0, 0.10), floor=0, kind="room", room="s0")
     lib.zone("s1", (7.7, 6.7, 2.55), (0, 0, 3.10), floor=1, kind="room", room="s1")
     lib.zone("s2", (7.8, 6.8, 2.4), (0, 0, 6.10), floor=2, kind="room", room="s2")
     lib.empty("spawn_worker_0", (1.75, -2.3, 0.10))  # rotation 0 faces the front (-Y)

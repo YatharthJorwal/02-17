@@ -1,5 +1,5 @@
 """The red monobloc plastic chair of every tapri: seat at 0.42, about 0.8 tall, splayed legs, a curved slatted back,
-armrests. One knockable node, dyn_plastic_chair, with col_ children for the seat and the back. Back toward +Y.
+armrests. One sliding node, dyn_plastic_chair, with col_ children for the seat and the back. Back toward +Y.
 
 Run from the project root:
   "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" --background --factory-startup \
@@ -48,8 +48,8 @@ def main():
         x = sx * 0.235
         parts.append(lib.tube("arm", [(x, back_y(0.22, 0.6), 0.6), (x, 0.0, 0.6), (x, -0.17, 0.585),
                                       (x * 0.9, -0.2, SEAT - 0.03)], 0.026, sides=6, smooth=True, mat=M))
-    chair = lib.dyn(lib.join(parts, "dyn_" + NAME), 1.5)
-    seat = lib.collider_box("chair_seat", (0.48, 0.46, 0.07), (0, -0.01, SEAT - 0.07))
+    chair = lib.dyn(lib.join(parts, "dyn_" + NAME), 1.5, slide=1)
+    seat = lib.collider_box("chair_seat", (0.48, 0.46, SEAT), (0, -0.01, 0))
     back = lib.collider_box("chair_back", (0.48, 0.08, 0.38), (0, back_y(0, 0.6) - 0.02, SEAT))
     lib.set_parent([seat, back], chair)
     lib.finish(NAME)

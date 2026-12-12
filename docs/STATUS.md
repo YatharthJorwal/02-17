@@ -1,5 +1,13 @@
 # Status
 
+**12 December 2026, construction elevator.** The elevator now keeps the regular angled construction view. Mitti sleeps outside the yard. See [the world review](progress/world-review.md).
+
+**12 December, follow-up complete locally.** See [the follow-up log](progress/world-review.md) and section 11 of CONTRACT.md. 200 tests and production build passed. Seven galis, revised pole and lift cameras, new villa steps, corrected seats and animated wading water. Include src/game/pool.js and the rebuilt GLBs when publishing. Remote and public site unchanged.
+
+**12 December 2026, local world update complete.** Start with [the world review](progress/world-review.md) and section 10 of CONTRACT.md. The game includes 18 added houses, three milk cycles, Fish Stop, 41 people, new dialogue and camera, villa, seating and construction fixes. All 193 tests and the production build passed. GitHub main at 08f0fc8 is the pre-edit restore point. Local changes include new untracked models, source, tests and logs. No deployment.
+
+2026-12-12: Local desktop fixes for keyboard controls, startup recovery and hint overlap. See docs/progress/desktop-bug-review.md. 188 tests passed.
+
 Keep this current. A fresh session must be able to continue from this file alone.
 
 ## Budget mode (owner, 2026-12-01)

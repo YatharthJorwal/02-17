@@ -5,6 +5,7 @@ import { Vector3 } from 'three';
 
 const TARGET = 137; // 02:17, in minutes
 const _v = new Vector3();
+const _head = new Vector3();
 
 const HTML = /* html */ `
   <svg class="defs" aria-hidden="true">
@@ -112,6 +113,7 @@ export function createUI(app) {
 
   // ---- anchored things ----
   let labelAnchor = null;
+  let labelMargin = 0;
   let bubbleAnchor = null;
   let pinAnchor = null;
   let pinDone = null;
@@ -125,14 +127,64 @@ export function createUI(app) {
   function pin(el, anchor, park = false) {
     _v.copy(anchor()).project(app.camera);
     if (park && (_v.z >= 1 || Math.abs(_v.x) > 0.9 || Math.abs(_v.y) > 0.9)) _v.set(0, -0.62, 0);
-    const x = (_v.x * 0.5 + 0.5) * window.innerWidth;
-    const y = (-_v.y * 0.5 + 0.5) * window.innerHeight;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    let x = (_v.x * 0.5 + 0.5) * w;
+    let y = (-_v.y * 0.5 + 0.5) * h;
+    if (el === label && _v.z < 1 && Math.abs(_v.x) <= 1.1 && Math.abs(_v.y) <= 1.1) {
+      x = Math.max(labelMargin, Math.min(w - labelMargin, x));
+      y = Math.max(80, Math.min(h - 8, y));
+      if (saying) {
+        // A carried item and a thought both follow the head. Put the prompt under the paws.
+        const head = _head.copy(bubbleAnchor()).project(app.camera);
+        const hx = (1 + head.x) * w / 2;
+        const hy = (1 - head.y) * h / 2;
+        if (Math.abs(x - hx) < 185 + labelMargin && y > hy - 155 && y < hy + 30) {
+          y = hy + 170 < h - 64 ? hy + 170 : Math.max(80, hy - 165);
+        }
+      }
+    }
     el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     el.style.visibility = _v.z < 1 ? 'visible' : 'hidden';
   }
 
   // ---- what people say: small speech bubbles, one per speaker ----
   const speeches = new Map(); // id -> { el, anchor, until }
+  const placed = [];
+  function pinSpeech(s) {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    _v.copy(s.anchor()).project(app.camera);
+    // The anchor sits above the head and may be just beyond the top edge at the counter.
+    if (_v.z >= 1 || _v.z < -1 || Math.abs(_v.x) > 1.12 || _v.y < -1 || _v.y > 1.6) {
+      s.el.style.visibility = 'hidden';
+      return;
+    }
+    if (s.viewport !== w) {
+      s.viewport = w;
+      s.half = s.el.firstChild.offsetWidth / 2;
+      s.height = s.el.firstChild.offsetHeight;
+    }
+    const margin = s.half + 12;
+    const x = Math.max(margin, Math.min(w - margin, (_v.x + 1) * w / 2));
+    // Leave room for the clock and audio controls when the bubble reaches a corner.
+    const top = x - s.half < 85 || x + s.half > w - 68 ? 54 : 12;
+    let y = Math.max(top, (1 - _v.y) * h / 2 - s.height - 16);
+    // Earlier speakers keep their spot. Put a second reply just below if both would overlap.
+    for (let i = 0; i < placed.length; i++) {
+      const p = placed[i];
+      if (Math.abs(p.x - x) >= p.half + s.half + 10 || y >= p.bottom + 12 || y + s.height + 12 <= p.top) continue;
+      y = p.bottom + 12;
+      i = -1;
+    }
+    s.el.style.visibility = y + s.height > h - 8 ? 'hidden' : 'visible';
+    s.x = x;
+    s.top = y;
+    s.bottom = y + s.height;
+    placed.push(s);
+    s.el.style.transform = `translate(${x.toFixed(1)}px, ${(s.bottom + 16).toFixed(1)}px)`;
+  }
+
   function speech(id, { text, anchor, seconds = 2.8 }) {
     let s = speeches.get(id);
     if (!s) {
@@ -144,7 +196,7 @@ export function createUI(app) {
     s.el.firstChild.textContent = text;
     s.anchor = anchor;
     s.until = app.time.elapsed + seconds;
-    pin(s.el, anchor);
+    s.viewport = 0;
     s.el.classList.add('on');
   }
 
@@ -194,6 +246,10 @@ export function createUI(app) {
     e.currentTarget.setAttribute('aria-pressed', String(on));
   });
   root.addEventListener('pointerdown', (e) => e.target.closest('button, a, .card') && e.stopPropagation());
+  // After a mouse click, Space should jump again. Keep keyboard focus for Tab users.
+  root.addEventListener('click', (e) => {
+    if (e.detail > 0) e.target.closest('button')?.blur();
+  });
 
   const ui = {
     root,
@@ -255,6 +311,7 @@ export function createUI(app) {
         label.querySelector('span').textContent = text;
         label.querySelector('kbd').textContent = key;
         labelAnchor = anchor;
+        labelMargin = label.firstElementChild.offsetWidth / 2 + 12;
         pin(label, anchor);
         label.classList.add('on');
       },
@@ -327,19 +384,23 @@ export function createUI(app) {
     /** A person says something: a small bubble over their head. The same id replaces its last line. */
     speech,
     clearSpeech() {
-      for (const s of speeches.values()) s.el.classList.remove('on');
+      for (const s of speeches.values()) {
+        s.until = 0;
+        s.el.classList.remove('on');
+      }
     },
 
     /** Once a frame, after the camera has moved. */
     update() {
       if (labelAnchor) pin(label, labelAnchor);
       if (pinAnchor) pin(pinEl, pinAnchor);
+      placed.length = 0;
       for (const s of speeches.values()) {
         if (!s.until) continue;
         if (app.time.elapsed > s.until) {
           s.until = 0;
           s.el.classList.remove('on');
-        } else pin(s.el, s.anchor);
+        } else pinSpeech(s);
       }
       if (!saying) return;
       pin(bubble, bubbleAnchor, true);

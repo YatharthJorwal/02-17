@@ -2,6 +2,7 @@
 // noticing the cat. Pure core first (paths on the sphere, reaction rules), then the three.js shell. CONTRACT 8.8.
 import { BoxGeometry, Color, Group, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
 import { PLANET_RADIUS, ROADS } from '../content/layout.js';
+import { THEFT_LINES } from '../content/people.js';
 import { toonMaterial } from '../render/toon.js';
 import { placeOnSphere, sphericalToDir, tangentBasis } from '../world/frame.js';
 import { createPerson } from './person.js';
@@ -142,6 +143,8 @@ export function createPeople(app, people) {
   const list = [];
   let clock = 0;
   let meowed = false;
+  let thefts = 0;
+  const replies = new Map();
 
   // Collider handles that sight passes through: people, dogs (dogs.js adds its own), a counter's invisible guards.
   const through = new Set();
@@ -255,12 +258,25 @@ export function createPeople(app, people) {
     const kind = p.entry.react ?? 'look';
     p.puppet.play(kind);
     const lines = p.entry.lines ?? [];
-    if (lines.length) app.ui?.speech?.(p.id, { text: lines[p.mem.said++ % lines.length], anchor: p.anchor, seconds: 3.5 });
+    const text = replies.get(p.id) ?? (lines.length && lines[p.mem.said++ % lines.length]);
+    replies.delete(p.id);
+    if (text) app.ui?.speech?.(p.id, { text, anchor: p.anchor, seconds: 3.5 });
     if (p.walk) p.hold = 2.5; // a walker stops to say it
     app.events.emit('person:react', { id: p.id, kind });
   }
 
   app.events.on('cat:meow', () => (meowed = true));
+  app.events.on('cat:ate', (food) => {
+    if (food === 'milk') replies.set('doodhwala', 'Moonchh pe doodh hai. Cycle kisne giraayi?');
+    if (food === 'fish') replies.set('watchman', 'Machhli waala tujhe dhoondh raha tha. Maine kuch nahi bola.');
+  });
+  app.events.on('cat:stoleFish', () => {
+    const seller = list.find((p) => p.id === 'fish_wala');
+    if (!seller) return;
+    seller.puppet.play('shoo');
+    seller.mem.last = clock;
+    app.ui.speech(seller.id, { text: THEFT_LINES[thefts++ % THEFT_LINES.length], anchor: seller.anchor, seconds: 3.5 });
+  });
   app.events.on('point:activate', (pt) => {
     const p = list.find((q) => q.point === pt);
     if (p) p.poked = true;
@@ -344,7 +360,11 @@ export function createPeople(app, people) {
 
     /** Everyone back where they started, nobody remembering the cat. */
     reset() {
+      thefts = 0;
+      replies.clear();
+      meowed = false;
       for (const p of list) {
+        p.poked = false;
         p.mem = freshMemory();
         p.hold = 0;
         p.puppet.play(null);

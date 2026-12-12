@@ -91,3 +91,14 @@ Newest at the bottom. **Owner** = Yatharth decided. **Claude** = Claude's call, 
 | 73 | The villa's stair ends on a 1.2 m landing with a rail on its open side; its first-floor rails and the site's 0.4 m kerbs stop a walking or running cat. A jump still clears them. | Claude | The cat walked off the stair and off every slab edge. A cat that jumps a rail on purpose may fall. |
 | 74 | Traffic keeps left: eastbound in the north lane, westbound in the south; the parked autos, scooters, bikes and the covered car were turned to match. | Claude | A reviewer found it driving on the right, in Delhi. |
 | 75 | Pressing the hoist's point from the slab puts the cat inside the cage (within 0.4 m of its middle) before the gate shuts. A cat more than 1.2 m above a walker does not block it. | Claude | The label shows from the slab, so the cat rode up outside the cage; a cat on an awning stopped the pavement below. |
+
+## 2026-12-12
+
+| # | Decision | By | Why |
+|---|---|---|---|
+| 76 | Keep three milk cycles, add Fish Stop in the east row and let E take a fish and then eat it. | Codex | The owner asked for fewer cycles, drinkable spills and a fish theft interaction. |
+| 77 | Fill the main and back rows with 18 more houses, including 16 accessible sitting rooms. | Codex | Narrow the ten galis while keeping the two ring roads and market approaches intact. |
+| 78 | Keep cat thoughts in English. Use short Roman Hindi and Hinglish replies with callbacks in speech bubbles. | Codex | Make repeat visits sound different while keeping the existing dialogue format and sound design. |
+| 79 | Preserve movement across room transitions and keep water shallow. | Codex | The camera can turn without reversing a held key. The pool stays compatible with the existing walker. |
+| 80 | Keep galis between buildings only, and use the interior view in the construction lift. | Owner | Keep the park and villa approaches clear and avoid switching cameras in the cage. |
+| 81 | Give the pool a shallow tiled basin, animated surface and wading. | Codex | Preserve walking and jumping controls while letting paws break the water surface. |

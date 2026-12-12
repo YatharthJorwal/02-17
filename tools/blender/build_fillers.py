@@ -577,7 +577,69 @@ def build_e():
     col("bicycle", 1.82, 3.5, -3.55, -3.15, -0.5, 1.12)
 
 
-BUILDERS = {"a": build_a, "b": build_b, "c": build_c, "d": build_d, "e": build_e}
+def build_i(terrace=False):
+    """A 3.6 m frontage. Open baithak below, rented flat and washing above."""
+    wall = "wall_mint"
+    plinth(-1.8, 1.8, -2.3, 2.3, 0.055)
+    col("floor", -1.8, 1.8, -2.3, 2.3, -0.8, 0.055)
+    faces(-1.8, 1.8, -2.3, 2.3)
+    for name, x0, x1, y0, y1 in (("back", -1.8, 1.8, 2.12, 2.3), ("west", -1.8, -1.62, -2.3, 2.12),
+                                  ("east", 1.62, 1.8, -2.3, 2.12), ("front", -1.62, 0.4, -2.3, -2.12)):
+        bx(x0, x1, y0, y1, 0.05, 2.96, wall, 0.01)
+        bx(x0 - 0.012, x1 + 0.012, y0 - 0.012, y1 + 0.012, 0.05, 0.66, "navy", 0)
+        col(name, x0, x1, y0, y1, 0.05, 2.96)
+        if name == "west":
+            # Low divan, two bolsters and a woven rug.
+            bx(-1.48, 0.4, 1.1, 1.96, 0.055, 0.34, "wood_dark", 0.02)
+            bx(-1.48, 0.4, 1.1, 1.96, 0.34, 0.46, "cloth_red", 0.055)
+            col("divan", -1.48, 0.4, 1.1, 1.96, 0.055, 0.46)
+            for x in (-1.29, 0.2):
+                add(lib.blob("bolster", (0.28, 0.6, 0.26), (x, 1.55, 0.46), mat="auto_yellow"))
+            lib.point("perch", (-0.55, 1.3, 0.58), "perch", "Nap", 1.25)
+            lib.empty("spawn_perch", (-0.55, 1.5, 0.46))
+            bx(-1.1, 0.9, -1.45, 0.7, 0.055, 0.072, "terracotta", 0)
+            for y in (-1.3, -1.2, 0.44, 0.54):
+                bx(-1.1, 0.9, y, y + 0.04, 0.072, 0.078, "cream", 0)
+            plant_pot(1.23, 1.58, 0.055, 1.4, "leaf_dark")
+            bx(-1.14, 0.1, 2.01, 2.11, 1.1, 2.1, "wood_dark", 0.02)
+            bx(-1.07, 0.03, 1.99, 2.01, 1.17, 2.03, "wall_sky", 0)
+            add(lib.cyl("sun", 0.19, 0.04, (-0.4, 2, 1.72), rot=(90, 0, 0), mat="auto_yellow"))
+            lib.join(B, "baithak", floor=0)
+            B.clear()
+    window("s", -0.65, 1.05, 1.1, 1.1, True, 0.2)
+    bx(0.36, 1.66, -2.315, -2.1, 2.23, 2.94, "wood_dark", 0.015)
+    lib.sign("house_i", (0.8, 0.35), (1, -2.32, 2.55), mat="cream", floor=0, hide_in="baithak")
+    lib.join(B, "frontage", floor=0, hide_in="baithak")
+    B.clear()
+    bx(-1.8, 1.8, -2.3, 2.3, 2.94, 5.85, wall)
+    col("upper", -1.8, 1.8, -2.3, 2.3, 2.94, 6.5)
+    slab_band(-1.8, 1.8, -2.3, 2.3)
+    for x in (-0.82, 0.82):
+        window("s", x, 3.82, 1.03, 1.33, x < 0)
+        window("n", x, 3.9, 0.82, 1.22, x > 0, 0.1)
+    bx(-1.62, 1.62, -2.83, -2.25, 2.96, 3.11, "cream", 0.02)
+    for i in range(13):
+        x = -1.53 + i * 0.255
+        bx(x, x + 0.035, -2.8, -2.76, 3.1, 4.0, "navy", 0)
+    bx(-1.57, 1.59, -2.82, -2.74, 4.0, 4.08, "navy", 0.01)
+    plant_pot(-1.21, -2.52, 3.11, 1, "leaf_dark")
+    roof(-1.8, 1.8, -2.3, 2.3, 5.85, wall, 0.56)
+    window("e", 0.6, 3.87, 1.18, 1.08, terrace, 0.1)
+    window("w", -0.5, 3.87, 1.18, 1.08, not terrace, 0.1)
+    if terrace:
+        dish(-0.8, 0.76, 5.87)
+        for x in (-1.15, -0.7, 0.72, 1.17):
+            plant_pot(x, -1.62, 5.87, 1.25, "leaf_dark")
+        ac(0.0, 3.21)
+    else:
+        tank(0.65, 0.95, 5.85, 0.76)
+        clothesline(-1.36, 1.36, -1, 5.85, [(0.17, 0.52, 0.76, "cloth_red"), (0.46, 0.72, 0.92, "cream"),
+                                           (0.76, 0.51, 0.69, "tarp_blue")])
+    lib.zone("gravity", (3.7, 4.95, 7.2), (0, 0, -0.35), kind="gravity")
+    lib.zone("baithak", (3.38, 4.46, 2.8), (0, -0.08, 0.055), kind="room", room="baithak")
+
+
+BUILDERS = {"i": build_i, "j": lambda: build_i(True), "a": build_a, "b": build_b, "c": build_c, "d": build_d, "e": build_e}
 PREV = "tools/blender/out/previews/"
 
 
@@ -589,7 +651,7 @@ def build(key):
     lib.asset(name, kind="building")
     GLOW = lib.emit("amber_window")
     BUILDERS[key]()
-    lib.join(B, "body")
+    lib.join(B, "body", **({"floor": 1} if key in ("i", "j") else {}))
     lib.render_preview(PREV + name, views=("iso", "front"))
     lib.finish(name, previews=False)
 

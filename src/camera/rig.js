@@ -2,11 +2,15 @@
 // On top of that sits one override pose with a blend amount: every cinematic is
 // "set the pose, tween the amount" (flyTo, then release).
 import { PLANET_RADIUS } from '../content/layout.js';
-import { Box3, MathUtils, Raycaster, Sphere, Vector3 } from 'three';
+import { Box3, MathUtils, Matrix4, Raycaster, Sphere, Vector3 } from 'three';
 import { ease } from '../core/tween.js';
+import { fadeVariant } from '../render/toon.js';
 import { tangentBasis } from '../world/frame.js';
 
 const INTERIOR_DIR = new Vector3(0.6, 0.68, 0.5).normalize(); // building frame: right, up, front
+// Keep the hoist on the far side of the stair and see over balcony railings.
+const SITE_DIR = new Vector3(-0.26, 1, 0.61).normalize();
+const DECK_DIR = new Vector3(0.29, 1, 0.58).normalize();
 const _axis = new Vector3();
 const _right = new Vector3();
 const _dir = new Vector3();
@@ -15,7 +19,7 @@ const _v = new Vector3();
 // The follow camera never stands inside anything drawn.
 const MARGIN = 0.2; // kept between the camera and what it would stand in
 const MIN_DIST = 0.6; // never closer to the cat than this: lift the view instead
-const BOX = 0.25; // half-size of the box round the camera that must be clear too (the near plane)
+const BOX = 0.12; // half-size of the box round the camera that must be clear too (the near plane)
 const SKIP = /^(sign|col|zone|light|glow|spawn|pt|cam)_/;
 const CORNERS = [0, 0, 1, 1, 1, -1, -1, 1, -1, -1];
 const _ray = new Raycaster();
@@ -76,6 +80,11 @@ export function createRig(app) {
   const from = pose();
   const to = pose();
   const final = pose();
+  // Doorway moves follow the cat, even when it keeps running or reverses in the doorway.
+  const doorway = pose();
+  const offset = new Vector3();
+  let crossing = 0;
+  const site = app.planet?.get?.('site');
   let snapNext = true;
   let flight = 0; // a newer flyTo or blend cancels the older one's updates
   // Blend back to the mode's pose. A fade still running when a newer flight starts (Esc, then Begin at once) stops writing rig.blend.
@@ -100,9 +109,62 @@ export function createRig(app) {
   // Placements, vehicles and people, each with a bounding sphere in its own frame; gathered once they all exist.
   let occluders = null;
   const near = [];
+  const posts = [];
+  const start = new Vector3();
+  const end = new Vector3();
+  const trace = new Vector3();
+
+  // Only fade a pole that crosses the sight line. Use its local frame on the round world.
+  function fadePosts(dt) {
+    for (const post of posts) {
+      const { placement, boxes } = post;
+      let across = false;
+      if (rig.mode === 'follow' && placement.root.visible) {
+        start.copy(final.target).applyMatrix4(placement.inverse);
+        end.copy(final.position).applyMatrix4(placement.inverse);
+        trace.subVectors(end, start);
+        const distance = trace.length();
+        _ray.ray.set(start, trace.normalize());
+        for (const bounds of boxes) {
+          if (bounds.containsPoint(start) || (_ray.ray.intersectBox(bounds, _c) && start.distanceTo(_c) <= distance)) {
+            across = true;
+            break;
+          }
+        }
+      }
+      const next = across ? Math.max(0.08, post.fade - 12 * dt) : Math.min(1, post.fade + 5 * dt);
+      if (next === post.fade) continue;
+      post.fade = next;
+      if (!post.materials) {
+        post.materials = [];
+        placement.root.traverse((m) => {
+          if (!m.isMesh || !m.material.uniforms?.uFade || SKIP.test(m.name)) return;
+          m.material = fadeVariant(m.material);
+          post.materials.push(m.material);
+        });
+      }
+      for (const m of post.materials) m.uniforms.uFade.value = next;
+    }
+  }
   function gather() {
     const list = [];
-    const roots = [...app.planet.placements.values()].filter((p) => p.owner === p).map((p) => p.root);
+    const roots = [];
+    for (const p of app.planet.placements.values()) {
+      if (p.owner !== p) continue;
+      if (['pole', 'street_lamp', 'park_lamp', 'gali_lamp', 'villa_bollard', 'clothesline', 'clothesline_b'].includes(p.asset)) {
+        const boxes = [];
+        for (const col of p.parts.colliders) {
+          app.physics.passCamera(col);
+          col.traverse((mesh) => {
+            if (!mesh.isMesh) return;
+            mesh.geometry.computeBoundingBox();
+            const local = new Matrix4().multiplyMatrices(p.inverse, mesh.matrixWorld);
+            boxes.push(mesh.geometry.boundingBox.clone().applyMatrix4(local).expandByScalar(0.15));
+          });
+        }
+        if (boxes.length) posts.push({ placement: p, boxes, fade: 1 });
+      } else roots.push(p.root);
+    }
     for (const it of [...(app.traffic?.vehicles ?? []), ...(app.people?.list ?? [])]) roots.push(it.root);
     for (const root of roots) {
       root.updateWorldMatrix(true, true);
@@ -129,9 +191,6 @@ export function createRig(app) {
     if (len < 1e-3) return Infinity;
     _o.divideScalar(len);
     let nearest = Infinity;
-    const hit = app.physics.raycast(target, _o, len + MARGIN);
-    if (hit && hit.collider.parent()?.isFixed()) nearest = hit.distance;
-
     occluders ??= gather();
     near.length = 0;
     for (const oc of occluders) {
@@ -139,7 +198,7 @@ export function createRig(app) {
       _c.copy(oc.centre).applyMatrix4(oc.root.matrixWorld);
       if (_c.distanceTo(target) < oc.radius + len + BOX + MARGIN) near.push(oc.root);
     }
-    if (!near.length) return nearest;
+
 
     _side.crossVectors(_o, up).normalize();
     _top.crossVectors(_side, _o);
@@ -147,12 +206,17 @@ export function createRig(app) {
     for (let i = 0; i < CORNERS.length; i += 2) {
       _end.copy(position).addScaledVector(_side, CORNERS[i] * BOX).addScaledVector(_top, CORNERS[i + 1] * BOX).sub(target);
       const reach = _end.length();
-      _ray.set(target, _end.divideScalar(reach));
-      _ray.far = reach + MARGIN;
-      _hits.length = 0;
-      for (const root of near) castInto(root);
-      // a hit k of the way to a corner stands for a camera k of the way out
-      for (const h of _hits) nearest = Math.min(nearest, (h.distance / reach) * len);
+      _end.divideScalar(reach);
+      const depth = app.physics.cameraDistance(target, _end, reach + MARGIN);
+      nearest = Math.min(nearest, depth * len / reach);
+      // Only the centre needs a triangle test for visual overhangs. Rapier covers the near plane.
+      if (i === 0) {
+        _ray.set(target, _end);
+        _ray.far = Math.min(reach + MARGIN, nearest);
+        _hits.length = 0;
+        for (const root of near) castInto(root);
+        for (const h of _hits) nearest = Math.min(nearest, h.distance);
+      }
     }
     _hits.length = 0;
     return nearest;
@@ -189,10 +253,20 @@ export function createRig(app) {
     want.fov = 46;
   }
 
-  function wantInterior() {
-    const b = app.planet.get(app.buildings.current.building);
+  function hoistAmount() {
+    if (!site?.parts?.byName.lift_cabin) return 0;
+    if (app.flow?.lifts?.get('site')?.carrying) return 1;
+    const p = _v.copy(app.cat.walker.position).applyMatrix4(site.inverse);
+    if (p.y < 0 || p.y > 8.6) return 0;
+    // Include all four corners, the threshold, and the full reach of each call point.
+    const cabin = site.parts.byName.lift_cabin.position;
+    return 1 - MathUtils.smoothstep(Math.hypot(p.x - cabin.x, p.z - cabin.z), 1.2, 2.55);
+  }
+
+  function wantInterior(b) {
     want.target.copy(app.cat.walker.position).addScaledVector(b.up, 0.3);
-    _dir.copy(INTERIOR_DIR).transformDirection(b.root.matrixWorld);
+    const direction = b.id === 'site' ? SITE_DIR : app.buildings.current.room === 'v_deck' ? DECK_DIR : INTERIOR_DIR;
+    _dir.copy(direction).transformDirection(b.root.matrixWorld);
     want.position.copy(want.target).addScaledVector(_dir, 12.5);
     want.up.copy(b.up);
     want.fov = 26;
@@ -216,15 +290,16 @@ export function createRig(app) {
      * blend: seconds over which the camera travels from where it is now to the new mode's pose.
      */
     setMode(mode, { snap = false, blend = 0 } = {}) {
+      crossing = 0;
       if (mode !== rig.mode && !held && (app.input.axis.x || app.input.axis.y)) {
         const forward = new Vector3();
         rig.moveBasis(forward, _right);
         held = forward;
       }
       if (mode === 'follow' && rig.mode !== 'follow') {
-        // Stepping outside, or diving down from the title: look where the cat is going. Otherwise keep looking the way we were.
+        // Keep the side of the doorway we can see from. Turning behind the cat would put the lens inside the house.
         const up = app.cat.walker.up;
-        tangentBasis(up, rig.mode === 'interior' || rig.mode === 'title' ? app.cat.walker.heading : _v.subVectors(cur.target, cur.position), _right, yaw);
+        tangentBasis(up, rig.mode === 'title' ? app.cat.walker.heading : _v.subVectors(final.target, final.position), _right, yaw);
         lastUp.copy(up);
       }
       rig.mode = mode;
@@ -238,23 +313,51 @@ export function createRig(app) {
     },
 
     update(dt) {
-      if (rig.mode === 'follow') wantFollow(dt);
-      else if (rig.mode === 'interior' && app.buildings.current) wantInterior();
+      const proximity = rig.mode === 'follow' || rig.mode === 'interior' ? hoistAmount() : 0;
+      const atLift = proximity === 1;
+      if (site?.parts) {
+        const { hoist_roof, hoist_boom } = site.parts.byName;
+        if (hoist_roof) hoist_roof.visible = proximity < 0.5;
+        if (hoist_boom) hoist_boom.visible = proximity < 0.5;
+      }
+      if (atLift) wantInterior(site);
+      else if (rig.mode === 'follow') wantFollow(dt);
+      else if (rig.mode === 'interior' && app.buildings.current) wantInterior(app.planet.get(app.buildings.current.building));
       else if (rig.mode === 'title') wantTitle(dt);
 
-      if (snapNext) copyPose(cur, want);
+      // Use the exact slab pose through the gate and ride, even between room volumes.
+      if (snapNext || atLift) copyPose(cur, want);
       else {
+        // Match vertical cabin travel exactly. Ease only the framing as the gate closes.
+        if (rig.mode === 'interior' && app.flow?.state === 'lift') {
+          cur.position.addScaledVector(want.up, _v.subVectors(want.position, cur.position).dot(want.up));
+          cur.target.addScaledVector(want.up, _v.subVectors(want.target, cur.target).dot(want.up));
+        }
         cur.position.lerp(want.position, 1 - Math.exp(-5 * dt));
         cur.target.lerp(want.target, 1 - Math.exp(-9 * dt));
         cur.up.lerp(want.up, 1 - Math.exp(-6 * dt)).normalize();
         cur.fov += (want.fov - cur.fov) * (1 - Math.exp(-4 * dt));
       }
       snapNext = false;
-      if (rig.mode === 'follow') keepClear();
+      if (rig.mode === 'follow' && !atLift) keepClear();
       else blocked = false;
 
-      if (rig.blend > 0) mixPose(final, cur, over, rig.blend);
+      if (atLift) crossing = 0;
+      if (rig.blend > 0 && !atLift) mixPose(final, cur, over, rig.blend);
       else copyPose(final, cur);
+      if (crossing > 0) {
+        crossing = Math.max(0, crossing - dt / 0.62);
+        const k = crossing * crossing * (3 - 2 * crossing);
+        offset.subVectors(final.position, final.target);
+        const radius = MathUtils.lerp(offset.length(), doorway.position.length(), k);
+        // Both endpoints are above the cat. Orbit over it instead of cutting through its head.
+        offset.normalize().lerp(_dir.copy(doorway.position).normalize(), k).setLength(radius);
+        final.up.lerp(doorway.up, k).normalize();
+        final.target.lerp(_v.copy(app.cat.walker.position).add(doorway.target), k);
+        final.position.copy(final.target).add(offset);
+        final.fov = MathUtils.lerp(final.fov, doorway.fov, k);
+      }
+      fadePosts(dt);
       cam.position.copy(final.position);
       cam.up.copy(final.up);
       cam.lookAt(final.target);
@@ -266,6 +369,7 @@ export function createRig(app) {
 
     /** Take the camera to a pose and hold it there. Resolves on arrival. */
     flyTo({ position, target, up, fov, duration = 2, ease: fn = ease.inOut }) {
+      crossing = 0;
       const my = ++flight;
       copyPose(from, final);
       to.position.copy(position);
@@ -300,18 +404,28 @@ export function createRig(app) {
       const up = app.cat.walker.up;
       // The camera swings round when the mode changes; held keys keep their meaning until let go.
       if (held && !app.input.axis.x && !app.input.axis.y) held = null;
-      tangentBasis(up, held ?? _v.subVectors(cur.target, cur.position), _right, outForward);
+      tangentBasis(up, held ?? _v.subVectors(final.target, final.position), _right, outForward);
       held?.copy(outForward);
       outRight.crossVectors(outForward, up);
     },
 
     snap() {
+      crossing = 0;
       snapNext = true;
     },
   };
 
   app.events.on('interior:change', (state) => {
-    if (rig.mode === 'follow' || rig.mode === 'interior') rig.setMode(state ? 'interior' : 'follow');
+    const mode = state ? 'interior' : 'follow';
+    if (rig.mode === mode || !['follow', 'interior'].includes(rig.mode)) return;
+    const animate = !snapNext && !rig.blend;
+    if (animate) {
+      copyPose(doorway, final);
+      doorway.position.sub(final.target);
+      doorway.target.sub(app.cat.walker.position);
+    }
+    rig.setMode(mode, { snap: true });
+    if (animate) crossing = 1;
   });
 
   return rig;

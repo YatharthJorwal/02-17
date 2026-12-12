@@ -26,6 +26,9 @@ export function createPhysics(app) {
   const dynamics = []; // { node, body, parentInv, startP, startQ, still }
   const movers = []; // { node, body }
   let nap = true; // put every prop to sleep after the next step (a body just made or just moved cannot sleep before it)
+  const cameraRay = new RAPIER.Ray(new Vector3(), new Vector3(0, 1, 0));
+  const passThrough = new Set();
+  const blocksView = (collider) => !passThrough.has(collider.handle);
   const byNode = new Map(); // col_ node -> collider
 
   // A collider for `node`, expressed in the frame whose inverse world matrix is `frameInv`.
@@ -132,6 +135,19 @@ export function createPhysics(app) {
     },
 
     collider: (node) => byNode.get(node),
+
+    // Slender props still stop the walker. The camera fades them and checks for walls beyond.
+    passCamera(node) {
+      const c = byNode.get(node);
+      if (c) passThrough.add(c.handle);
+    },
+    cameraDistance(origin, dir, reach) {
+      cameraRay.origin = origin;
+      cameraRay.dir = dir;
+      const hit = world.castRay(cameraRay, reach, true, RAPIER.QueryFilterFlags.ONLY_FIXED,
+        undefined, undefined, undefined, blocksView);
+      return hit?.timeOfImpact ?? hit?.toi ?? Infinity;
+    },
     /** For debugging: the name of the col_ node a Rapier collider was made from. */
     nameOf(collider) {
       for (const [node, c] of byNode) if (c.handle === collider.handle) return node.name;

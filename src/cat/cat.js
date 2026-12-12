@@ -88,6 +88,7 @@ export function createCat(app) {
         _move.addScaledVector(_fwd, app.input.axis.y).addScaledVector(_right, app.input.axis.x);
         jump = app.input.take('jump');
         run = app.input.down('run');
+        if (app.pool?.wet) _move.clampLength(0, 1).multiplyScalar(0.62);
       }
       if (perch && !perching(dt, _move.lengthSq() > 1e-6, jump)) return;
       walker.update(dt, _move, { jump, run });

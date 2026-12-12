@@ -93,6 +93,8 @@ export function createInput(dom) {
 
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey) return;
+    // Let focused controls activate without also jumping or poking the world.
+    if (['Enter', 'Space'].includes(e.code) && e.target.closest?.('button, a[href]')) return;
     if (AXIS[e.code] || KEYS[e.code]) e.preventDefault();
     held.add(e.code);
     if (KEYS[e.code]) press(KEYS[e.code]);
@@ -100,11 +102,15 @@ export function createInput(dom) {
   });
   window.addEventListener('keyup', (e) => {
     held.delete(e.code);
-    if (KEYS[e.code]) down.delete(KEYS[e.code]);
+    const action = KEYS[e.code];
+    if (action && !Array.from(held).some((code) => KEYS[code] === action)) down.delete(action);
   });
   window.addEventListener('blur', () => {
     held.clear();
     down.clear();
+    dragging = false;
+    input.flush();
+    input.endFrame();
   });
   dom.addEventListener('pointerdown', (e) => {
     dragging = true;
@@ -119,6 +125,7 @@ export function createInput(dom) {
   const stop = () => (dragging = false);
   dom.addEventListener('pointerup', stop);
   dom.addEventListener('pointercancel', stop);
+  dom.addEventListener('lostpointercapture', stop);
   dom.addEventListener('wheel', (e) => (input.wheel += Math.sign(e.deltaY)), { passive: true });
 
   return input;

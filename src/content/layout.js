@@ -25,8 +25,8 @@ const LANE_W = 2.8;
 export const ROADS = [
   { id: 'main', normal: [0, 1, 0], width: 7.6 }, // the equator: his street
   { id: 'cross', normal: [0, 0, 1], width: 4 }, // through both poles at lon +-90; its north half is the market
-  { id: 'lane_n', normal: [0, 1, 0], at: LANE, width: LANE_W, kind: 'gali' }, // the back lanes behind both rows
-  { id: 'lane_s', normal: [0, 1, 0], at: -LANE, width: LANE_W, kind: 'gali' },
+  { id: 'lane_n', normal: [0, 1, 0], at: LANE, width: LANE_W, kind: 'paving' }, // the back lanes behind both rows
+  { id: 'lane_s', normal: [0, 1, 0], at: -LANE, width: LANE_W, kind: 'paving' },
 ];
 
 // ---- placing things in a patch of ground (a park, the market) without thinking in degrees ----
@@ -99,10 +99,10 @@ const CREAM = '#e8dcc0', INK = '#232a4d', RED = '#c23a3a', AMBER = '#ffb35c', YE
 const BLUE = '#2f6fc0', GREEN = '#2f7d4f', MAROON = '#7a2b3a', TEAL = '#2c8a86', PLUM = '#6b4a70', ORANGE = '#e07b2e';
 
 // Which palette key is a model's wall, and which boards it carries, in order.
-const WALL = { a: 'wall_mint', b: 'wall_pink', c: 'wall_ochre', d: 'wall_sky', e: 'wall_ochre', f: 'paint_wall', g: 'paint_wall', h: 'paint_wall' };
-const BOARDS = { a: ['house_1'], b: ['shop_1'], c: ['shop_2', 'shop_3'], d: ['house_2'], e: ['house_3'], f: ['shop_f', 'wall_f'], g: ['shop_g', 'notice_g'], h: ['house_h'] };
+const WALL = { a: 'wall_mint', b: 'wall_pink', c: 'wall_ochre', d: 'wall_sky', e: 'wall_ochre', f: 'paint_wall', g: 'paint_wall', h: 'paint_wall', i: 'wall_mint', j: 'wall_mint' };
+const BOARDS = { a: ['house_1'], b: ['shop_1'], c: ['shop_2', 'shop_3'], d: ['house_2'], e: ['house_3'], f: ['shop_f', 'wall_f'], g: ['shop_g', 'notice_g'], h: ['house_h'], i: ['house_i'], j: ['house_i'] };
 // How wide each building model is drawn along the street (metres).
-const WIDE = { a: 7.1, b: 6.1, c: 8.05, d: 5.2, e: 7.6, f: 7.2, g: 7.7, h: 8.1 };
+const WIDE = { a: 7.1, b: 6.1, c: 8.05, d: 5.2, e: 7.6, f: 7.2, g: 7.7, h: 8.1, i: 3.7, j: 3.7 };
 
 /** One building: a model, its own wall colour, its own boards, any other repaint. No two are the same. */
 const building = (id, kind, where, wall, boards, paint = {}) => ({
@@ -120,7 +120,7 @@ const many = (asset, prefix, spots) => spots.map((where, i) => ({ id: `${prefix}
 const bld = (id, kind, wall, boards, paint, more = {}) => ({
   w: WIDE[kind],
   make: (lon, s) => {
-    const e = building(id, kind, s > 0 ? north(lon) : south(lon), wall, boards, paint);
+    const e = building(id, kind, s > 0 ? north(lon, (kind === 'i' || kind === 'j') ? 8 : 9) : south(lon, (kind === 'i' || kind === 'j') ? 8 : 9), wall, boards, paint);
     return [{ ...e, signs: { ...e.signs, ...more } }];
   },
 });
@@ -129,13 +129,13 @@ const slot = (w, make = () => []) => ({ w, make: (lon, s, gap) => make(frame(s *
 
 /**
  * One side of the street from quarters [fromLon, toLon, items]: the first item is centred on fromLon and the last on toLon
- * (an item two quarters share is the same object). Neighbours' backs keep 0.3 m apart and what is left over is shared
+ * (an item two quarters share is the same object). Neighbours' backs keep 0.16 m apart and what is left over is shared
  * out evenly. Each item's make gets gap(d): the room between its two neighbours' walls d metres from the equator.
  */
 function row(s, quarters) {
   const rb = R * Math.cos(BACK / R); // the circle the backs stand on
   for (const [a, b, items] of quarters) {
-    const need = items.slice(1).map((it, i) => (items[i].w + it.w) / 2 + 0.3);
+    const need = items.slice(1).map((it, i) => (items[i].w + it.w) / 2 + 0.16);
     const left = Math.abs(b - a) * DEG * rb - need.reduce((m, n) => m + n, 0);
     if (left < 0) console.warn(`layout.js: the ${s > 0 ? 'north' : 'south'} row from lon ${a} to ${b} is ${(-left).toFixed(2)} m too full`);
     // what is left over goes between buildings, so the galis keep their width
@@ -167,9 +167,9 @@ const INSET = { cycle: 0.4, charpai: 0.5, dustbin: 0.42, water_drum: 0.4, crate:
  */
 const gali = (id, dress) => ({
   gali: true,
-  w: 1.8, // with both neighbours' 0.3 m: a lane 2.4 m wide at the backs, about 3 m at the middle of the buildings, 3.3 at the kerb
+  w: 1.58, // 1.9 m between the backs. Let the cloth run diagonally over the gap.
   make: (lon, s, gap) => {
-    GALIS.push({ id, side: s > 0 ? 'north' : 'south', lon: Math.round(lon * 1000) / 1000, from: KERB, to: LANE, width: Math.round(gap(9) * 100) / 100 });
+    GALIS.push({ id, side: s > 0 ? 'north' : 'south', lon: Math.round(lon * 1000) / 1000, from: KERB, to: BACK, width: Math.round(gap(9) * 100) / 100 });
     const f = frame(s * KERB * M, lon, s > 0 ? 0 : 180);
     return dress.map(([asset, z, wall = 0, heading = 0, paint], i) => {
       const half = gap(KERB + z) / 2;
@@ -193,43 +193,26 @@ const HOME = { w: 11.0, make: () => [] }; // his building, placed on its own bel
 const CROSS = () => ({ w: 4.6, make: () => [] }); // where the cross street leaves the main street
 const [CROSS_NE, CROSS_NW, CROSS_SE, CROSS_SW] = [CROSS(), CROSS(), CROSS(), CROSS()];
 
-/** A row slot that is an empty plot being built on: a slab, materials behind it, a tin fence at the back. */
-const plot = (id, stuff) =>
-  slot(7, (f) => [
-    { id: `${id}_slab`, asset: 'plot_slab', ...put(f, 0, 9.4 - KERB, 180) },
-    ...stuff.map(([asset, x, d, heading = 0], i) => ({ id: `${id}_${asset}_${i}`, asset, ...put(f, x, d - KERB, heading) })),
-    { id: `${id}_fence_0`, asset: 'site_fence', ...put(f, -1.55, 15.25 - KERB, 180) },
-    { id: `${id}_fence_1`, asset: 'site_fence', ...put(f, 1.55, 15.25 - KERB, 172), paint: { paint_body: '#8a4a3a' } },
-  ]);
-export const PLOTS = []; // [lat, lon] of each plot's middle, for its dirt
-const plotAt = (item) => ({ ...item, make: (lon, s, gap) => (PLOTS.push([s * 10.5 * M, lon]), item.make(lon, s, gap)) });
-
-const N180 = gali('gali_n180', [
-  ['gali_patch', 2.2], ['gali_patch_b', 5.4], ['gali_patch', 8.6], ['clothesline', 1.0, 1], ['gali_lamp', 7.2, -1, 0],
-  ['charpai', 3.6, 1, 90], ['cycle', 9.5, -1, 8, { paint_body: '#c23a3a' }],
-]);
-const S180 = gali('gali_s180', [
-  ['gali_patch_b', 2.2], ['gali_patch', 5.4], ['gali_patch', 11.8, 0, 90], ['clothesline_b', 4.0, -1], ['gali_lamp', 8.4, 1, 180],
-  ['water_drum', 2.6, 1], ['crate', 8.4, -1], ['crate', 9.0, -1, 30],
-]);
-const S0 = gali('gali_s0', [ // to the garden
-  ['gali_patch', 2.2], ['gali_patch_b', 8.6], ['gali_patch', 11.8, 0, 90], ['clothesline', 1.2, -1], ['gali_lamp', 6.4, -1, 180],
-]);
+// The milk booth, playground, garden and villa face open approaches. Only house rows get alley props.
+const N180 = slot(1.58);
+const S180 = slot(1.58);
+const S0 = slot(1.58);
 
 const NORTH = row(1, [
   [0, 90, [
     HOME,
-    gali('gali_home_e', [['gali_patch_b', 2.2], ['gali_patch', 5.4], ['clothesline', 1.0, -1], ['gali_lamp', 4.0, 1, 0], ['dustbin', 8.0, -1], ['cycle', 6.6, -1, 175, { paint_body: '#2f6fc0' }]]),
+    gali('gali_home_e', [['gali_patch_b', 2.2], ['gali_patch', 5.4], ['clothesline', 1.6, -1], ['gali_lamp', 4.0, 1, 0], ['dustbin', 8.0, -1], ['cycle', 6.6, -1, 175, { paint_body: '#2f6fc0' }]]),
     bld('n_sweets', 'f', '#f0dc8c', [board('शर्मा स्वीट्स', 'SHARMA SWEETS · SINCE 1987', INK, AMBER, CREAM), note(['शुद्ध देसी घी', 'की मिठाई', 'ORDERS FOR SHAADI & PARTY'], RED, CREAM)], { paint_cloth: RED }),
     bld('n_b2_18', 'd', '#b9a7d6', [plate('B-2/18')]),
-    gali('gali_ne', [['gali_patch', 2.2], ['gali_patch_b', 5.4], ['clothesline_b', 3.0, 1], ['clothesline', 7.6, 1], ['water_drum', 9.6, 1], ['crate', 2.6, -1]]),
+    gali('gali_ne', [['gali_patch', 2.2], ['gali_patch_b', 5.4], ['clothesline_b', 3.0, 1], ['clothesline', 7.6, 1], ['water_drum', 8.4, 1], ['crate', 2.6, -1]]),
     bld('n_gupta', 'b', '#e3a6a8', [board('गुप्ता जनरल स्टोर', 'GUPTA GENERAL STORE', BLUE)]),
+    bld('n_b2_20', 'j', '#f3bd87', [plate('B-2/20')]),
     bld('n_b2_19', 'd', '#a9d4bd', [plate('B-2/19')]),
     CROSS_NE,
   ]],
   [0, -90, [
     HOME,
-    gali('gali_home_w', [['gali_patch', 2.2], ['gali_patch_b', 5.4], ['gali_patch', 8.6], ['clothesline', 1.4, 1], ['gali_lamp', 7.0, -1, 0], ['charpai', 4.4, 1, 90]]),
+    gali('gali_home_w', [['gali_patch', 2.2], ['gali_patch_b', 5.4], ['clothesline', 1.4, 1], ['gali_lamp', 7.0, -1, 0], ['charpai', 4.4, 1, 90]]),
     bld('n_laxmi', 'b', '#7fc4b8', [board('लक्ष्मी किराना', 'LAXMI KIRANA STORE', ORANGE, INK, CREAM)], { tarp_blue: RED }),
     bld('n_b2_14', 'd', '#e6e2d6', [plate('B-2/14')]),
     bld('n_chemist', 'c', '#d9a441', [board('न्यू दिल्ली मेडिकोज़', 'CHEMIST · 24 HRS', GREEN), board('CYBER CAFE', 'PRINTOUT ₹5 · XEROX', YELLOW, INK, RED)]),
@@ -240,7 +223,7 @@ const NORTH = row(1, [
     CROSS_NE,
     bld('n_singh', 'c', '#86cfd6', [board('सिंह इलेक्ट्रिकल्स', 'SINGH ELECTRICALS', YELLOW, INK, RED), board('स्टार मोबाइल', 'RECHARGE · REPAIR', PLUM)], { cloth_red: TEAL }),
     bld('n_mehta', 'g', '#d6e6dc', [board('डॉ. मेहता क्लिनिक', 'DR. MEHTA · M.B.B.S.', CREAM, GREEN, INK), note(['OPD 10 – 2', '6 – 9', 'SUNDAY CLOSED'])]),
-    plotAt(plot('plot_n', [['sand_pile', -1.6, 13.6], ['cement_bags', 1.4, 13.2, 10], ['tasla', 2.6, 14.3, 40]])),
+    bld('n_b3_11', 'a', '#96c9bd', [plate('B-3/11')]),
     bld('n_chawla', 'b', '#d6dc9a', [board('चावला बुक डिपो', 'CHAWLA BOOK DEPOT', MAROON)], { tarp_blue: ORANGE }),
     slot(4.6, (f) => [
       { id: 'kiosk_milk', asset: 'kiosk_milk', ...put(f, -1.3, 1.0, 180), signs: { kiosk_milk: board('दूध · MILK BOOTH', null, BLUE) } },
@@ -252,13 +235,13 @@ const NORTH = row(1, [
     CROSS_NW,
     bld('n_c4_09', 'd', '#a8c08a', [plate('C-4/09')]),
     bld('n_saloon', 'b', '#8fc3e0', [board('मॉडर्न हेयर सैलून', 'MODERN HAIR SALOON', RED)], { tarp_blue: MAROON }),
-    gali('gali_n_w135', [['gali_patch', 2.2], ['gali_patch_b', 8.6], ['clothesline_b', 2.4, -1], ['gali_lamp', 5.6, 1, 0], ['water_drum', 7.2, -1], ['plastic_chair', 3.8, 1, -100]]),
     slot(4.2, (f) => [
       { id: 'open_n_tree', asset: 'tree_a', ...put(f, 0.2, 4.4, 20) },
       { id: 'open_n_bush_0', asset: 'bush', ...put(f, -1.4, 2.6) },
       { id: 'open_n_bush_1', asset: 'bush', ...put(f, 1.5, 1.2) },
     ]),
     bld('n_bansal', 'c', '#c59ac0', [board('बंसल आटा चक्की', 'BANSAL ATTA CHAKKI', CREAM, RED, INK), board('रॉयल ड्राई क्लीनर्स', 'ROYAL DRY CLEANERS', TEAL)], { tarp_blue: GREEN }),
+    gali('gali_n_w135', [['gali_patch', 2.2], ['gali_patch_b', 5.4], ['clothesline_b', 2.4, -1], ['gali_lamp', 5.6, 1, 0], ['water_drum', 7.2, -1], ['plastic_chair', 3.8, 1, -100]]),
     bld('n_shanti', 'h', '#dcc7a0', [plate('शांति निवास')]),
     N180,
   ]],
@@ -267,16 +250,17 @@ const NORTH = row(1, [
 const SOUTH = row(-1, [
   [0, 90, [
     S0,
-    slot(5.8, (f, lon) => [
+    slot(5.65, (f, lon) => [
       { id: 'tapri', asset: 'tapri', ...put(f, 0, 7.6 - KERB, 180) },
       ...many('crate', 'crate', [put(f, -2.65, 1.0, 195), put(f, -2.75, 0.35, 150)]),
-      ...many('plastic_chair', 'chair', [put(f, 1.6, 0.6, 20), put(f, -1.6, 0.5, -35)]),
+      ...many('plastic_chair', 'chair', [put(f, 1.6, 0.6, -55), put(f, -1.6, 0.5, 55)]),
       { id: 'tapri_tree', asset: 'tree_b', ...put(f, 0.3, 11.2 - KERB, 60) },
     ]),
     slot(2.6, (f) => [{ id: 'kiosk_paan', asset: 'kiosk_paan', ...put(f, 0, 6.5 - KERB, 180), signs: { kiosk_paan: board('पान भंडार', null, RED, YELLOW) } }]),
     bld('s_raju', 'c', '#e3a6a8', [board('राजू टेलर्स', 'RAJU TAILORS', CREAM, RED, INK), board('बब्लू साइकिल रिपेयर', 'PUNCTURE · HAWA', INK, YELLOW, CREAM)], { cloth_red: BLUE }),
-    gali('gali_se', [['gali_patch_b', 2.2], ['gali_patch', 5.4], ['clothesline', 1.0, 1], ['clothesline_b', 5.6, -1], ['gali_lamp', 8.0, 1, 180], ['cycle', 3.4, -1, 172, { paint_body: '#7a2b3a' }], ['cycle', 5.6, -1, 186]]),
+    gali('gali_se', [['gali_patch_b', 2.2], ['gali_patch', 5.4], ['clothesline', 1.6, 1], ['clothesline', 5.6, -1], ['gali_lamp', 8.0, 1, 180], ['crate', 3.4, -1, 172]]),
     bld('s_janta', 'b', '#b9a7d6', [board('जनता हार्डवेयर', 'JANTA HARDWARE & PAINTS', INK, YELLOW, CREAM)], { tarp_blue: YELLOW }),
+    bld('s_b1_07', 'i', '#93cbb1', [plate('B-1/07')]),
     bld('s_b1_08', 'e', '#d9a441', [plate('B-1/08')]),
     CROSS_SE,
   ]],
@@ -285,7 +269,7 @@ const SOUTH = row(-1, [
     slot(4.8, (f) => [{ id: 'tree', asset: 'tree', ...put(f, 0, 8.6 - KERB, 180) }]),
     bld('s_b2_15', 'd', '#dcc7a0', [plate('B-2/15')]),
     bld('s_paan', 'b', '#a9d4bd', [board('पान · कोल्ड ड्रिंक', null, RED)], { tarp_blue: PLUM }),
-    gali('gali_sw', [['gali_patch', 2.2], ['gali_patch_b', 5.4], ['gali_patch', 11.8, 0, 90], ['clothesline', 1.4, -1], ['gali_lamp', 7.6, -1, 180], ['charpai', 3.8, 1, 90], ['dustbin', 9.4, 1]]),
+    gali('gali_sw', [['gali_patch', 2.2], ['gali_patch_b', 5.4], ['clothesline', 1.4, -1], ['gali_lamp', 7.6, -1, 180], ['charpai', 3.8, 1, 90], ['dustbin', 7.9, 1]]),
     bld('s_coaching', 'c', '#9fb0c8', [board('BRIGHT FUTURE COACHING', 'CLASS 6 – 12 · MATHS · SCIENCE', YELLOW, INK, RED), board('टिप-टॉप लॉन्ड्री', 'TIP-TOP LAUNDRY', BLUE)], { cloth_red: ORANGE }),
     bld('s_b2_11', 'e', '#e3a6a8', [plate('B-2/11')]),
     CROSS_SW,
@@ -294,8 +278,9 @@ const SOUTH = row(-1, [
     CROSS_SE,
     slot(5.6, (f) => [{ id: 'mandir', asset: 'mandir', ...put(f, 0, 9.8 - KERB, 180) }]),
     bld('s_khan', 'c', '#a8c08a', [board('ख़ान फ़ोटो स्टूडियो', 'PASSPORT PHOTO · 5 MIN', BLUE), board('वर्मा ज्वैलर्स', 'VERMA JEWELLERS', MAROON, AMBER, CREAM)], { cloth_red: PLUM }),
-    gali('gali_s135', [['gali_patch', 2.2], ['gali_patch_b', 5.4], ['clothesline', 1.2, -1], ['gali_lamp', 6.8, -1, 180], ['bench', 4.4, 1, 90]]),
+    gali('gali_s135', [['gali_patch', 2.2], ['gali_patch_b', 5.4], ['clothesline', 1.2, -1], ['gali_lamp', 6.8, -1, 180], ['bench', 4.4, 1, -90]]),
     bld('s_petclinic', 'g', '#f0e0b8', [board('पशु चिकित्सालय', 'PET CLINIC', CREAM, BLUE, INK), note(['DOGS · CATS', 'BIRDS', '9 TO 1'])]),
+    bld('s_a9_02', 'j', '#e49d7b', [plate('A-9/02')]),
     bld('s_a9_01', 'e', '#7fc4b8', [plate('A-9/01')]),
     S180,
   ]],
@@ -303,7 +288,7 @@ const SOUTH = row(-1, [
     CROSS_SW,
     bld('s_lucky', 'b', '#f2a65a', [board('लकी जनरल स्टोर', 'LUCKY GENERAL STORE', GREEN)]),
     bld('s_a9_05', 'a', '#c59ac0', [plate('A-9/05')]),
-    plotAt(plot('plot_s', [['gravel_pile', -1.7, 13.4], ['brick_stack', 1.2, 13.0, 80], ['rebar_bundle', 0.6, 14.4, 6]])),
+    bld('s_a9_08', 'a', '#eac49e', [plate('A-9/08')]),
     bld('s_a9_04', 'd', '#d6dc9a', [plate('A-9/04')]),
     bld('s_annapurna', 'f', '#f0b88a', [board('अन्नपूर्णा भोजनालय', 'ANNAPURNA BHOJANALAYA', RED, CREAM, AMBER), note(['गरमा गरम', 'जलेबी', 'HOT JALEBI · 7 AM'], YELLOW, INK)], { paint_cloth: GREEN }, {
       qr_f: { bg: '#fdf3d8', qr: true, lines: [{ text: 'PhonePaise', font: 'yatra', size: 0.12, color: '#5a2d91' }, { text: 'SCAN & PAY', font: 'yatra', size: 0.08, color: INK }] },
@@ -346,13 +331,18 @@ function market() {
   const slots = [-16, -12, -8, -4, 0, 4, 8, 12, 16];
   // what stands in each slot: a stall (a to d), one shut under a tarpaulin (shut, cart), a hand cart, or a pile of sacks
   const west = ['a', 'shut', 'sacks', 'b', 'd', 'cart', 'thela_a', 'c', 'shut'];
-  const east = ['b', 'thela_b', 'd', 'shut', 'c', 'sacks', 'a', 'shut', 'a'];
+  const east = ['b', 'thela_b', 'd', 'fish', 'c', 'sacks', 'a', 'shut', 'a'];
   for (const [side, row] of [[1, east], [-1, west]]) {
     row.forEach((what, i) => {
       const where = put(MARKET, side * 4, slots[i], -side * 90); // facing the street
       const tag = `${side > 0 ? 'e' : 'w'}${i}`;
       if (what === 'shut' || what === 'cart') {
         out.push({ id: `mandi_shut_${tag}`, asset: what === 'shut' ? 'stall_covered' : 'thela_covered', ...(what === 'shut' ? where : put(MARKET, side * 3.8, slots[i], -side * 90 + 8)), paint: { paint_cloth: TARPS[(i * 3 + side + 4) % TARPS.length] } });
+        return;
+      }
+      if (what === 'fish') {
+        out.push({ id: 'fish_stop', asset: 'stall_fish', ...where,
+          signs: { stall_fish: board('मछली', 'FISH STOP', BLUE, CREAM, YELLOW) } });
         return;
       }
       if (what.length > 1) return out.push({ id: `mandi_${what}_${tag}`, asset: what, ...put(MARKET, side * 3.6, slots[i], -side * 90 + (i * 37) % 30 - 15) });
@@ -427,8 +417,8 @@ function villa() {
     ...walls.map(([x, z, h], i) => ({ id: `villa_wall_${i}`, ...at('villa_wall', x, z, h) })),
     { id: 'villa_pool', ...at('villa_pool', -5.2, 5.2) },
     { id: 'villa_pergola', ...at('villa_pergola', 5.4, 5.0) },
-    { id: 'villa_lounger_0', ...at('villa_lounger', -6.6, 8.6) },
-    { id: 'villa_lounger_1', ...at('villa_lounger', -4.6, 8.6, 8) },
+    { id: 'villa_lounger_0', ...at('villa_lounger', -6.6, 8.6, 168) },
+    { id: 'villa_lounger_1', ...at('villa_lounger', -4.62, 8.6, -173) },
     ...many('villa_olive', 'villa_olive', [put(VILLA, -9, -1.2, 30), put(VILLA, 9, -1.2, 200), put(VILLA, 9.2, 8.4, 110)]),
     ...many('villa_agave', 'villa_agave', [put(VILLA, -3.3, 9.0), put(VILLA, 3.3, 9.0), put(VILLA, 2.6, 2.4, 90)]),
     ...many('villa_bollard', 'villa_bollard', [[-1.5, 7.4], [1.5, 7.4], [-1.5, 5.2], [1.5, 5.2], [-1.5, 2.4]].map(([x, z]) => put(VILLA, x, z))),
@@ -479,7 +469,7 @@ export const LAYOUT = [
   { id: 'cone_2', asset: 'cone', ...mainN(-12.0, 3.0, 40) },
 
   // His street, both sides: the rows with their galis, the tapri, the paan cabin, the old peepal, the milk booth,
-  // the temple, two plots being built on
+  // the temple and the new baithaks
   ...NORTH,
   ...SOUTH,
 
@@ -496,14 +486,10 @@ export const LAYOUT = [
   { id: 'bike_2', asset: 'bike', ...north(-104, 3.3, -80), paint: { paint_body: '#2f7d4f' } },
   // parked along the kerb, clear of the line people walk (4.9 m from the middle: src/content/people.js `W`)
   { id: 'cycle_0', asset: 'cycle', ...mainS(17.4, 3.85, -80) },
-  { id: 'cycle_1', asset: 'cycle', ...mainS(19.6, 3.85, -100), paint: { paint_body: '#2f6fc0' } },
-  { id: 'cycle_2', asset: 'cycle', ...south(151, 4.6, -50) },
   { id: 'cycle_3', asset: 'cycle', ...north(70, 3.85, 100), paint: { paint_body: '#7a2b3a' } },
-  { id: 'cycle_4', asset: 'cycle', ...north(-150, 3.85, 80), paint: { paint_body: '#e07b2e' } },
 
   // Arrow boards to run into (they fall over)
-  arrow('arrow_tea', mainN(4.4, 4.15), 'चाय', 'TEA'),
-  arrow('arrow_garden', mainS(2.6, 4.2), 'बाग़', 'GARDEN'), // east of gali_s0: a south-side board points west
+  arrow('arrow_garden', mainS(2.6, 4.2), 'बाग़', 'GARDEN'), // east of the garden approach: a south-side board points west
   arrow('arrow_mandi', north(80, 4.2), 'मंडी', 'MARKET'),
   arrow('arrow_mandi_2', put(frame(11 * M, 90, 0), 2.6, 0, -90), 'मंडी', 'MARKET'),
   arrow('arrow_park', north(172, 4.2), 'पार्क', 'PARK'),
@@ -518,8 +504,8 @@ export const LAYOUT = [
   { id: 'lamp_x1', asset: 'street_lamp', ...put(frame(13 * M, -90, 0), 2.5, 0, -90) },
 
   // Lamps along the back lanes, on the row side
-  ...many('gali_lamp', 'lane_lamp_n', [-62, 23, 70, 108, 175, -118].map((lon) => north(lon, 15.4, 0))),
-  ...many('gali_lamp', 'lane_lamp_s', [-60, 22, 60, 118, 176, -122].map((lon) => south(lon, 15.4, 180))),
+  ...many('gali_lamp', 'lane_lamp_n', [-62, 23, 70, 108, -118].map((lon) => north(lon, 15.4, 0))),
+  ...many('gali_lamp', 'lane_lamp_s', [-60, 22, 60, 118, -122].map((lon) => south(lon, 15.4, 180))),
 
   // Behind his building: a plot being built on straight behind his window, the water tower, the site to one side,
   // back-lane houses further along
@@ -534,6 +520,18 @@ export const LAYOUT = [
   building('back_1', 'b', north(50, 22.8), '#f0dc8c', [board('प्रेम प्रेस वाला', 'IRONING · ₹5 A PIECE', CREAM, INK, RED)], { tarp_blue: TEAL }),
   building('back_2', 'a', north(128, 22.8), '#e8907a', [plate('B-3/06')]),
   building('back_3', 'e', north(-130, 22.8), '#b9c8a0', [plate('B-3/09')]),
+
+  // Compact frontages looking across both back lanes. The breaks lead to the parks and market.
+  ...[
+    [1, -150, '#b3b4d8'], [1, -112, '#f1bb89'], [1, -74, '#bbd9b7'], [1, -61, '#e79783'],
+    [1, 66, '#86c5db'], [1, 106, '#ebacbe'], [1, 146, '#f1d27e'],
+    [-1, -135, '#84bab3'], [-1, -51, '#e6b987'], [-1, -38, '#b9afcf'],
+    [-1, 36, '#ebaa9b'], [-1, 49, '#9fcbd2'], [-1, 129, '#c1cd8b'],
+  ].map(([s, lon, wall], i) => building(`baithak_${i}`, i % 2 ? 'j' : 'i', s > 0 ? north(lon, 21.55) : south(lon, 21.55),
+    wall, [plate(`${s > 0 ? 'B' : 'D'}-4/${i + 11}`)], {
+      navy: [TEAL, MAROON, INK, PLUM][i % 4], cloth_red: TARPS[i % TARPS.length],
+      tarp_blue: TARPS[(i + 2) % TARPS.length],
+    })),
 
   // The weekly market
   ...market(),
@@ -570,8 +568,8 @@ export const LAYOUT = [
   ...crossHouses(),
 
   // Trees on the open ground: [metres from the equator (south negative), lon]
-  ...[[26, 66], [27, -66], [21.5, 150], [21.5, -152], [31, 46], [24, -70],
-    [-21.5, 42], [-21.5, -42], [-22, 128], [-22, -128], [-36, 60], [-36, -62], [-28, 152], [-28, -152]]
+  ...[[26, 66], [27, -66], [25.3, 144], [25.6, -145], [31, 46], [25.6, -73],
+    [-25.6, 43], [-25.6, -42], [-25.6, 129], [-22, -128], [-36, 60], [-36, -62], [-28, 152], [-28, -152]]
     .map(([m, lon], i) => ({ id: `tree_${i}`, asset: i % 2 ? 'tree_b' : 'tree_a', lat: m * M, lon, heading: (i * 67) % 360 })),
 ];
 
@@ -589,12 +587,14 @@ export const PATCHES = {
     { at: [-8 * M, LAYOUT.find((e) => e.id === 'mandir').lon], radius: 3.8, kind: 'paving' }, // the temple's forecourt
     { at: spot(SITE, 0, -1), radius: 9.2, kind: 'dirt' },
     { at: [21.6 * M, 2], radius: 4.2, kind: 'dirt' }, // the plot behind his window
-    ...PLOTS.map((at) => ({ at, radius: 4, kind: 'dirt' })),
     { at: spot(VILLA, 0, 0), radius: 9.8, kind: 'lawn' },
     { at: [9.4 * M, LAYOUT.find((e) => e.id === 'open_n_tree').lon], radius: 3.2, kind: 'grass' },
   ],
   paths: [
-    // the galis, each from the kerb to the middle of its back lane
+    // Stop paving at the end of each row. Keep the park gates and villa drive clear.
+    { from: [KERB * M, 180], to: [LANE * M, 180], width: 2, kind: 'path' },
+    { from: [-KERB * M, 0], to: [-LANE * M, 0], width: 2, kind: 'path' },
+    { from: [-KERB * M, 180], to: [-LANE * M, 180], width: 2.4, kind: 'stone' },
     ...GALIS.map((g) => ({ from: kerbOf(g, g.from), to: kerbOf(g, g.to), width: g.width - 0.1, kind: 'gali' })),
     { from: spot(GARDEN, 0, 3.4), to: spot(GARDEN, 0, 12.8), width: 1.6, kind: 'path' }, // from the fountain out to the back lane
     { from: spot(GARDEN, -5.6, 0), to: spot(GARDEN, -3.3, 0), width: 1.4, kind: 'path' },

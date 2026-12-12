@@ -82,7 +82,7 @@ export const DETAILS = {
   },
   lamp: { kind: 'lamp' }, // every street lamp, park lamp, gali lamp and villa bollard
   bell: { kind: 'bell' },
-  milk: { kind: 'thought' }, // the puddle under a knocked-over cycle (game/props.js)
+  milk: { kind: 'drink' }, // the puddle under a knocked-over cycle (game/props.js)
 
   // The construction site's hoist (three stops)
   hoist_0: { kind: 'lift' },

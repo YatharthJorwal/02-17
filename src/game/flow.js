@@ -269,6 +269,7 @@ export function createFlow(app) {
     app.people?.reset();
     app.dogs?.reset();
     app.props?.reset();
+    app.pool?.reset();
     ui.clearSpeech();
     said.clear();
     started = false;
@@ -289,6 +290,9 @@ export function createFlow(app) {
   const label = (pt) => ui.label.show({ text: LABELS[pt.kind]?.(pt) ?? (pt.label || DETAILS[pt.id]?.title || pt.id), anchor: () => pt.world });
   const relabel = (pt) => app.interactions.focused === pt && label(pt);
   events.on('point:focus', label);
+  events.on('cat:ate', (food) => {
+    if (flow.state === 'play') think(food);
+  });
   events.on('point:blur', () => ui.label.hide());
   events.on('ui:meow', () => flow.state === 'play' && cat.mode === 'play' && cat.act('meow'));
 
@@ -340,6 +344,7 @@ export function createFlow(app) {
 
   events.on('interior:change', (here) => {
     if (flow.state === 'play' && !here) think('street_first', true);
+    if (flow.state === 'play' && here?.room === 'baithak') think('baithak_first', true);
     if (flow.state === 'play' && here?.building === 'villa') think('villa_first', true);
   });
 

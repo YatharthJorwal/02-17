@@ -209,7 +209,7 @@ F0, F1, ROOF = 0.10, 3.10, 6.10
 CEIL0, CEIL1 = 2.96, 5.95
 ST_BOT, ST_TOP = 0.3, -4.1  # stair foot and head (x); the head lands on a 1.2 m landing x -5.3..ST_TOP
 LIVING = "v_living,v_dining"
-UPPER = "v_bed,v_study,v_deck"
+UPPER = "v_bed,v_study"  # the deck looks BACK at the sliders and piers
 
 
 def chair(k, bucket, x, y, z, turn, m="oak", seat="cream"):
@@ -250,11 +250,14 @@ def villa():
         k.bx("f0_shell", x0, x1, y0, y1, F0 - 0.1, F0 + 0.03, "travertine", 0.02)
     k.bx("f0_shell", -5.55, 5.55, -3.75, -3.3, F0 - 0.04, F0 + 0.005, "travertine", 0.01)
 
-    # entrance steps: broad, travertine treads on stone risers, sunk; one ramp collider under them
-    for i, (ya, yb, top) in enumerate(((-4.45, -4.0, -0.1), (-4.9, -4.45, -0.3), (-5.35, -4.9, -0.5))):
-        k.bx("f0_shell", -2.75 + 0.12 * i, 0.55 - 0.12 * i, ya, yb, -1.1, top - 0.06, "stone_a", 0.02)
-        k.bx("f0_shell", -2.75 + 0.12 * i, 0.55 - 0.12 * i, ya, yb, top - 0.06, top, "travertine", 0.02)
-    ramp("entrance_ramp", -2.6, 0.4, (-3.8, F0), (-5.45, -0.62))
+    # Even risers across the door width, with the first tread low enough to meet the curved lawn.
+    # Both ends of the continuous slope extend slightly into the supporting surfaces.
+    for i in range(4):
+        yb = -4.0 - i * 0.4
+        ya, top = yb - 0.4, F0 - (i + 1) * 0.16
+        k.bx("f0_shell", -2.75, 0.55, ya, yb, -1.1, top - 0.055, "stone_a", 0.012)
+        k.bx("f0_shell", -2.75, 0.55, ya, yb, top - 0.055, top, "travertine", 0.012)
+    ramp("entrance_ramp", -2.75, 0.55, (-3.98, F0), (-5.85, -0.68), pad=0)
 
     # ------------------------------------------------------------ piers (both floors)
     piers = [  # name, x0, x1, y0, y1, faces that show, floor-0 cut, floor-1 cut
@@ -306,30 +309,30 @@ def villa():
 
     # ------------------------------------------------------------ ground floor: floors and ceiling
     k.bx("f0_shell", -5.3, 5.3, -3.1, 3.8, F0 - 0.03, F0 + 0.005, "travertine", 0.005)
-    for x0, x1, y0, y1 in ((-5.3, 5.3, -3.1, 2.9), (-5.3, ST_TOP, 2.9, 3.8), (ST_BOT, 5.3, 2.9, 3.8)):
+    for x0, x1, y0, y1 in ((-5.3, 5.3, -3.1, 2.52), (-5.3, ST_TOP, 2.52, 3.8), (ST_BOT, 5.3, 2.52, 3.8)):
         k.bx("f0_ceil", x0, x1, y0, y1, 2.9, CEIL0, "fur_white", 0.01)
 
-    # floating stair: 16 oak treads out of the back wall, from ST_BOT up to ST_TOP (34 deg), a ramp collider
+    # wide stair: 20 oak treads out of the back wall, from ST_BOT up to ST_TOP (34 deg), a ramp collider
     # whose top ends flush with the landing; a glass rail on the open (front) side.
-    nst, x_bot = 16, ST_BOT
+    nst, x_bot = 20, ST_BOT
     run, rise = ST_BOT - ST_TOP, F1 - F0
     tr = []
     for i in range(1, nst + 1):
-        ztop = F0 + i * rise / nst
+        ztop = F0 + (i - 0.5) * rise / nst
         xc = x_bot - (i - 0.5) * run / nst
-        tr.append(lib.box("tread", (run / nst + 0.04, 0.95, 0.08), (xc, 3.32, ztop - 0.08), mat="oak", bevel=0.02))
+        tr.append(lib.box("tread", (run / nst, 1.27, 0.15), (xc, 3.15, ztop - 0.15), mat="oak", bevel=0.02))
     ang = math.atan2(rise, run)
     deg, slope, nx, nz = math.degrees(ang), math.hypot(run, rise), math.sin(ang), math.cos(ang)
-    xm, zm, yr = (ST_BOT + ST_TOP) / 2, (F0 + F1) / 2, 2.87
+    xm, zm, yr = (ST_BOT + ST_TOP) / 2, (F0 + F1) / 2, 2.51
     tr.append(lib.box("rail_glass", (slope - 0.1, 0.01, 0.8), (xm + nx * 0.48, yr, zm + nz * 0.48), rot=(0, deg, 0),
                       anchor="center", mat=glass(), bevel=0))
     tr.append(lib.tube("handrail", [(ST_BOT, yr, F0 + 0.98), (ST_TOP, yr, F1 + 0.98)], 0.025, mat="bronze"))
-    for i in (1, 6, 11, 16):
+    for i in (1, 7, 14, 20):
         x = x_bot - (i - 0.5) * run / nst
         z = F0 + (ST_BOT - x) * rise / run
-        tr.append(lib.tube("post", [(x, yr, z - 0.04), (x, yr, z + 0.98)], 0.018, mat="bronze"))
+        tr.append(lib.tube("post", [(x, yr, z - 0.04), (x, yr, z + 0.962)], 0.018, mat="bronze"))
     lib.join(tr, "stair", floor=0)
-    ramp("stair_ramp", 2.88, 3.78, (ST_TOP, F1), (x_bot + 0.3, F0 - 0.3 * rise / run), run_axis="x", pad=0)
+    ramp("stair_ramp", 2.52, 3.78, (ST_TOP, F1), (x_bot + 0.3, F0 - 0.3 * rise / run), run_axis="x", pad=0)
     lib.collider_box("stair_rail", (slope, 0.08, 1.1), (xm + nx * 0.55, yr, zm + nz * 0.55), rot=(0, deg, 0),
                      anchor="center")
 
@@ -389,8 +392,8 @@ def villa():
     k.col("dining_table", 1.9, 4.5, -1.45, -0.45, F0 + 0.72, F0 + 0.8)
     k.col("dining_leg", 2.12, 4.28, -1.2, -0.7, F0, F0 + 0.72)
     for x in (2.45, 3.2, 3.95):
-        chair(k, D, x, -1.85, F0, 0)
-        chair(k, D, x, -0.05, F0, 180)
+        chair(k, D, x, -1.85, F0, 180)
+        chair(k, D, x, -0.05, F0, 0)
     k.add(D, lib.cyl("runner_vase", 0.09, 0.3, (3.2, -0.95, F0 + 0.8), radius_top=0.05, mat="travertine"))
     k.add(D, blob("branch", (0.3, 0.2, 0.35), (3.2, -0.95, F0 + 1.02), mat="leaf_light"))
     # kitchen: back counter under the pool window, an island with a pale top, two pendants, a tall fridge
@@ -417,7 +420,7 @@ def villa():
         k.add(D, lib.cyl("stool_leg", 0.035, 0.66, (x, 1.12, F0), mat="bronze"))
 
     # ------------------------------------------------------------ first floor: slab, band, deck
-    for x0, x1, y0, y1 in ((-5.5, 5.5, -3.48, 2.9), (-5.5, ST_TOP, 2.9, 4.0), (ST_BOT, 5.5, 2.9, 4.0)):
+    for x0, x1, y0, y1 in ((-5.5, 5.5, -3.48, 2.52), (-5.5, ST_TOP, 2.52, 4.0), (ST_BOT, 5.5, 2.52, 4.0)):
         k.bx("f1_shell", x0, x1, y0, y1, CEIL0, F1 - 0.005, "concrete", 0.01)
         k.col("slab1", x0, x1, y0, y1, 2.9, F1)
     k.col("slab1_back", ST_TOP, ST_BOT, 3.8, 4.0, 2.9, F1)  # under the back wall over the stair
@@ -428,7 +431,7 @@ def villa():
     for y0, y1 in ((-3.0, 0.0), (0.9, 3.7)):
         k.bx("f1_cut", 5.5, 5.58, y0, y1, 2.86, 3.16, "fur_white", 0.02)
     # floors: oak indoors and on the deck
-    for x0, x1, y0, y1 in ((-5.3, 5.3, -1.9, 2.9), (-5.3, ST_TOP, 2.9, 3.8), (ST_BOT, 5.3, 2.9, 3.8)):
+    for x0, x1, y0, y1 in ((-5.3, 5.3, -1.9, 2.52), (-5.3, ST_TOP, 2.52, 3.8), (ST_BOT, 5.3, 2.52, 3.8)):
         k.bx("f1_shell", x0, x1, y0, y1, F1 - 0.02, F1 + 0.005, "oak", 0.005)  # round the stairwell
     k.bx("f1_shell", -5.5, 5.5, -3.48, -1.9, F1 - 0.02, F1 + 0.005, "oak", 0.005)
     for i in range(1, 11):  # deck boards
@@ -438,10 +441,10 @@ def villa():
     k.rail("f1_shell", "deck_rail", -4.9, 0.6, -3.5, -3.42, F1)
     k.rail("f1_shell", "deck_rail", 1.4, 4.9, -3.5, -3.42, F1)
     k.rail("f1_shell", "deck_rail", -5.5, -5.42, -3.0, -2.1, F1)
-    k.rail("f1_cut", "deck_rail", 5.42, 5.5, -3.0, -2.1, F1)
+    k.rail("f1_shell", "deck_rail", 5.42, 5.5, -3.0, -2.1, F1)
     # rail round the stair void
-    k.rail("f1_shell", "void_rail", ST_TOP, ST_BOT, 2.86, 2.94, F1)
-    k.rail("f1_shell", "void_rail", ST_BOT - 0.04, ST_BOT + 0.04, 2.9, 3.78, F1)
+    k.rail("f1_shell", "void_rail", ST_TOP, ST_BOT, 2.48, 2.56, F1)
+    k.rail("f1_shell", "void_rail", ST_BOT - 0.04, ST_BOT + 0.04, 2.52, 3.78, F1)
 
     # ------------------------------------------------------------ first floor walls
     k.solid("f1_shell", None, "wall_w1", -5.5, -5.3, -2.1, 3.7, F1, CEIL1)
@@ -542,14 +545,14 @@ def villa():
     k.add(S, lib.box("lounge_back", (0.85, 0.2, 0.75), (-4.1, -0.95, F1), rot=(0, 0, 25), mat="fur_charcoal",
                      bevel=0.08))
     k.col("lounge", -4.45, -3.55, -1.75, -0.85, F1, F1 + 0.4)
-    k.add(S, lib.cyl("pot", 0.2, 0.42, (0.05, 2.5, F1), radius_top=0.24, mat="travertine"))
-    k.add(S, blob("plant", (0.55, 0.55, 0.75), (0.05, 2.5, F1 + 0.42), mat="leaf_light"))
-    k.col("study_pot", -0.19, 0.29, 2.26, 2.74, F1, F1 + 0.42)
+    k.add(S, lib.cyl("pot", 0.2, 0.42, (0.05, 2.17, F1), radius_top=0.24, mat="travertine"))
+    k.add(S, blob("plant", (0.55, 0.55, 0.75), (0.05, 2.17, F1 + 0.42), mat="leaf_light"))
+    k.col("study_pot", -0.19, 0.29, 1.93, 2.41, F1, F1 + 0.42)
 
     # ------------------------------------------------------------ v_deck: two chairs, a side table, planters
     DK = "f1_shell"
     for x, t in ((-3.8, 20), (-2.6, -20)):
-        chair(k, DK, x, -2.75, F1, 180 + t, seat="wall_ochre")
+        chair(k, DK, x, -2.75, F1, t, seat="wall_ochre")
     k.add(DK, lib.cyl("side_table", 0.25, 0.48, (-3.2, -2.55, F1), mat="bronze"))
     k.col("deck_table", -3.45, -2.95, -2.8, -2.3, F1, F1 + 0.48)
     for x in (2.3, 3.9):
@@ -591,6 +594,9 @@ def villa():
 
     # ------------------------------------------------------------ zones, lights, marks
     lib.zone("gravity", (14.4, 11.8, 7.6), (0, -0.4, -1.0), floor=0, kind="gravity")
+    # Keep the cutaway active from the first rise through the landing.
+    lib.zone("entry", (3.28, 2.72, 3.35), (-1.1, -4.31, -0.68), floor=0, kind="room", room="v_living")
+    lib.zone("stair", (5.98, 1.32, 3.0), (-2.18, 3.14, F0), floor=0, kind="room", room="v_living")
     lib.zone("v_living", (6.15, 6.7, 2.8), (-2.15, 0.3, F0), floor=0, kind="room", room="v_living")
     lib.zone("v_dining", (4.15, 6.7, 2.8), (3.125, 0.3, F0), floor=0, kind="room", room="v_dining")
     lib.zone("v_study", (5.6, 5.5, 2.75), (-2.4, 0.9, F1), floor=1, kind="room", room="v_study")
@@ -743,27 +749,33 @@ def villa_pool():
     lib.reset()
     lib.asset("villa_pool", kind="building")
     k = Kit(4)
-    # sunk basin: stone sides down to the skirt, a pale lining, water 0.15 below the coping
+    # sunk basin: stone sides down to the skirt, a pale lining, water clear of the spherical ground at the centre
     k.bx("body", -3.4, 3.4, -2.0, 2.0, -0.9, -0.36, "stone_a", 0.02)  # basin floor
     for x0, x1, y0, y1 in ((-3.4, 3.4, -2.0, -1.6), (-3.4, 3.4, 1.6, 2.0), (-3.4, -3.0, -1.6, 1.6),
                            (3.0, 3.4, -1.6, 1.6)):
-        k.bx("body", x0, x1, y0, y1, -0.9, -0.05, "stone_a", 0.02)
+        k.bx("body", x0, x1, y0, y1, -0.9, 0.14, "stone_a", 0.02)
         k.bx("body", x0 - 0.04 * (x0 < -3.3), x1 + 0.04 * (x1 > 3.3), y0 - 0.04 * (y0 < -1.9),
-             y1 + 0.04 * (y1 > 1.9), -0.06, 0.02, "travertine", 0.02)
-        k.col("coping", x0, x1, y0, y1, -0.9, 0.02)
-    k.bx("body", -2.99, 2.99, -1.59, 1.59, -0.37, -0.355, "wall_sky", 0)  # pale lining on the floor
+             y1 + 0.04 * (y1 > 1.9), 0.13, 0.2, "travertine", 0.02)
+        k.col("coping", x0, x1, y0, y1, -0.9, 0.2)
+    k.bx("body", -2.99, 2.99, -1.59, 1.59, -0.37, 0.02, "wall_sky", 0)
+    # The cat stands on submerged tiles, never on the animated surface.
+    k.col("basin", -3, 3, -1.6, 1.6, -0.36, 0.02)
+    for s in (-1, 1):
+        y = s * 2.24
+        k.bx("body", -2.1, 2.1, y - 0.2, y + 0.2, -0.35, 0.035, "travertine", 0.015)
+        # Autostep is unreliable against a radial approach to this flat edge.
+        ramp("pool_step_" + ("n" if s > 0 else "s"), -2.1, 2.1, (s * 1.98, 0.2), (s * 2.64, -0.19), pad=0)
     for x0, x1, y0, y1 in ((-3.0, 3.0, -1.6, -1.585), (-3.0, 3.0, 1.585, 1.6), (-3.0, -2.985, -1.585, 1.585),
                            (2.985, 3.0, -1.585, 1.585)):
-        k.bx("body", x0, x1, y0, y1, -0.36, -0.07, "wall_sky", 0)
+        k.bx("body", x0, x1, y0, y1, -0.36, 0.07, "wall_sky", 0)
     # corner steps and a steel ladder
-    for w, z in ((0.9, -0.12), (0.6, -0.2)):
+    for w, z in ((0.9, 0.08), (0.6, 0.14)):
+        k.col("steps", 2.97 - w, 2.97, -1.57, -1.57 + w, -0.35, z)
         k.bx("body", 2.97 - w, 2.97, -1.57, -1.57 + w, -0.35, z, "travertine", 0.02)
     for y in (0.95, 1.35):
-        k.add("body", lib.tube("ladder", [(-2.85, y, -0.3), (-2.85, y, 0.12), (-3.12, y, 0.32), (-3.2, y, 0.02)],
+        k.add("body", lib.tube("ladder", [(-2.85, y, -0.3), (-2.85, y, 0.25), (-3.12, y, 0.45), (-3.2, y, 0.15)],
                                0.025, smooth=True, mat="steel"))
-    lib.box("glow_pool", (5.96, 3.16, 0.04), (0, 0, -0.17), bevel=0, mat=lib.emit("pool_water", 0.7))
     k.join_all([("body", {})])
-    lib.collider_box("water", (6.0, 3.2, 0.2), (0, 0, -0.36))  # top 0.01 under the surface: nothing sinks
     lib.point("pool", (0, -1.8, 0.4), "thought", "Pool", 1.6)
     lib.light("pool", (0, 0, 0.3), "#8fdcff", radius=4.0, intensity=0.9)
     lib.finish("villa_pool")
@@ -792,8 +804,8 @@ def villa_pergola():
     k.col("table", -1.1, 1.1, -0.45, 0.45, 0.78, 0.86)
     k.bx("body", -0.9, 0.9, -0.12, 0.12, 0.86, 0.87, "cream", 0)
     for x in (-0.7, 0.0, 0.7):
-        chair(k, "body", x, -0.85, 0.06, 0)
-        chair(k, "body", x, 0.85, 0.06, 180)
+        chair(k, "body", x, -0.85, 0.06, 180)
+        chair(k, "body", x, 0.85, 0.06, 0)
     k.add("body", lib.cyl("vase", 0.08, 0.28, (0.0, 0.0, 0.87), radius_top=0.05, mat="fur_charcoal"))
     k.add("body", blob("twigs", (0.3, 0.2, 0.32), (0.0, 0.0, 1.1), mat="wall_mint"))
     k.join_all([("body", {})])

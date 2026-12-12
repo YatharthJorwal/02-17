@@ -14,13 +14,14 @@ import { createInput } from './core/input.js';
 import { createLoop } from './core/loop.js';
 import { createTweens } from './core/tween.js';
 import { createFlow } from './game/flow.js';
+import { createPool } from './game/pool.js';
 import { createProps } from './game/props.js';
 import { createDogs } from './life/dogs.js';
 import { createPeople } from './life/people.js';
 import { createTraffic } from './life/traffic.js';
 import { createRender } from './render/pipeline.js';
 import { createUI } from './ui/ui.js';
-import { createBuildings } from './world/buildings.js';
+import { createBuildings, storeyOf } from './world/buildings.js';
 import { createGravityField } from './world/gravity.js';
 import { createInteractions } from './world/interactions.js';
 import { createPhysics } from './world/physics.js';
@@ -67,6 +68,7 @@ async function boot() {
   app.people = createPeople(app, PEOPLE);
   app.dogs = createDogs(app, DOGS);
   app.props = createProps(app);
+  app.pool = createPool(app);
 
   const movers = [...app.traffic.vehicles, ...app.people.list, ...app.dogs.list].map((it) => it.root);
   const debugLines = query.has('debug') ? addDebugLines(app) : null;
@@ -105,6 +107,7 @@ async function boot() {
       app.people.update(dt);
       app.dogs.update(dt);
       app.props.update(dt);
+      app.pool?.update(dt);
       app.buildings.update();
       app.interactions.update();
       app.flow?.update();
@@ -113,6 +116,13 @@ async function boot() {
       app.audio.update();
       focusLight();
       app.planet.cull(app.camera, movers);
+      // Actors are independent scene roots. Hide upstairs residents with their cut-away slab.
+      const inside = app.buildings.current;
+      if (inside) {
+        for (const p of app.people.list) {
+          if (p.home === inside.building && storeyOf(p.entry.at.y ?? 0) > inside.floor) p.root.visible = false;
+        }
+      }
       debugLines?.();
       app.render.render();
       app.input.endFrame();
@@ -193,4 +203,14 @@ function addDebugLines(app) {
   };
 }
 
-boot();
+boot().catch((error) => {
+  console.error('02:17 failed to start', error);
+  const root = document.querySelector('#ui');
+  root.dataset.state = 'failed';
+  root.innerHTML = `
+    <div role="alert">The neighbourhood couldn’t load.</div>
+    <button class="begin">Try again</button>`;
+  const retry = root.querySelector('button');
+  retry.addEventListener('click', () => location.reload());
+  retry.focus();
+});

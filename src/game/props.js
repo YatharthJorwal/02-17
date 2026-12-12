@@ -1,6 +1,7 @@
 // Small things the cat sets off: places to perch, bushes that breathe and rustle, washing that sways, milk that spills.
 // Brief: docs/progress/_wave3.md, task "props".
 import { CircleGeometry, Color, Mesh, Vector3 } from 'three';
+import { createFish } from './fish.js';
 import { DETAILS } from '../content/details.js';
 import { toonMaterial } from '../render/toon.js';
 
@@ -53,6 +54,18 @@ export function createProps(app) {
   // Swayers: every bush breathes and rustles; any placement with a `clothes` node (a clothesline) only sways.
   const swayers = [];
   const cycles = [];
+  const fish = createFish(app);
+  app.interactions.on('drink', (pt) => {
+    const c = cycles.find((item) => item.puddle?.point === pt);
+    if (!c || c.spent) return;
+    c.spent = true;
+    c.puddle.left = 0.9;
+    c.puddle.size = c.puddle.mesh.scale.x;
+    const index = app.interactions.points.indexOf(pt);
+    if (index >= 0) app.interactions.points.splice(index, 1);
+    app.cat.lookAt(pt.world);
+    app.audio?.play('pour');
+  });
   for (const p of app.planet.placements.values()) {
     const bush = p.asset === 'bush';
     const node = bush ? (p.parts.byName.leaves ?? p.root.children[0]) : p.parts.byName.clothes;
@@ -72,7 +85,9 @@ export function createProps(app) {
     // On whatever is under the can: the ground, or the raised paving of a gali (the fallen cycle itself does not count).
     const from = _a.clone().addScaledVector(up, 0.5);
     const hit = app.physics.raycast(from, _b.copy(up).negate(), 3, true);
-    const at = hit ? from.addScaledVector(up, 0.012 - hit.distance) : app.field.surfacePoint(up, 0.012, new Vector3());
+    // The ray can start inside the cat or a passing walker. Never leave milk suspended on them.
+    const at = hit && from.length() - hit.distance <= app.field.surfacePoint(up, 0.14, _c).length()
+      ? from.addScaledVector(up, 0.012 - hit.distance) : app.field.surfacePoint(up, 0.012, new Vector3());
     const mesh = new Mesh(puddleGeometry, puddleMaterial);
     mesh.position.copy(at);
     mesh.quaternion.setFromUnitVectors(_up, up);
@@ -81,8 +96,8 @@ export function createProps(app) {
     const point = {
       id: 'milk',
       node: mesh,
-      kind: DETAILS.milk?.kind ?? 'thought',
-      label: 'Milk',
+      kind: DETAILS.milk.kind,
+      label: 'Drink milk',
       radius: DETAILS.milk?.radius ?? 1.2,
       placement: c.placement,
       world: at,
@@ -97,6 +112,7 @@ export function createProps(app) {
     fixedUpdate() {},
 
     update(dt) {
+      fish.update(dt);
       clock += dt;
       const cat = app.cat.walker;
       const moving = cat.velocity.lengthSq() > 0.09;
@@ -116,6 +132,19 @@ export function createProps(app) {
       }
 
       for (const c of cycles) {
+        if (c.spent) {
+          const p = c.puddle;
+          if (!p) continue;
+          p.left = Math.max(0, p.left - dt);
+          p.mesh.scale.setScalar(p.size * p.left / 0.9);
+          if (!p.left) {
+            p.mesh.removeFromParent();
+            c.puddle = null;
+            app.cat.lookAt(null);
+            app.events.emit('cat:ate', 'milk');
+          }
+          continue;
+        }
         if (c.puddle) {
           c.puddle.t += dt;
           c.puddle.mesh.scale.setScalar(puddleRadius(c.puddle.t));
@@ -129,7 +158,9 @@ export function createProps(app) {
 
     /** Start over: puddles gone, leaves still. (The cycles themselves are put back by physics.reset.) */
     reset() {
+      fish.reset();
       for (const c of cycles) {
+        c.spent = false;
         if (!c.puddle) continue;
         app.scene.remove(c.puddle.mesh);
         const i = app.interactions.points.indexOf(c.puddle.point);

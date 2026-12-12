@@ -100,6 +100,31 @@ const SLAB_X = 3.0; // a spot on the slab, in front of the gate
 const CAGE_X = 4.68;
 
 describe('site frame', () => {
+  it('keeps the whole lift journey in the same interior camera as the slabs', () => {
+    const zones = STOPS.map((_, i) => {
+      const node = byName('zone_hoist_' + i);
+      expect(node.userData.extras.room).toBe('s' + i);
+      return box(node);
+    });
+    for (const dx of [-0.4, 0.4]) for (const dz of [-0.4, 0.4]) {
+      const p = byName('lift_cabin').position.clone().add(new Vector3(dx, 0, dz));
+      for (p.y = STOPS[0] + REST; p.y <= STOPS.at(-1) + REST; p.y += 0.02) {
+        expect(zones.some(({ centre, half }) => ['x', 'y', 'z'].every((key) => Math.abs(p[key] - centre[key]) <= half[key]))).toBe(true);
+      }
+    }
+  });
+
+  it('walks the stair both ways without a jump or hoist', async () => {
+    const s = await setup();
+    s.put(-3.18, 0.1, -2.6);
+    expect(s.walk(2.6, -2.6).ok).toBe(true);
+    s.settle();
+    expect(s.local().y).toBeCloseTo(REST_Y(3.1), 1);
+    expect(s.walk(-3.18, -2.6).ok).toBe(true);
+    s.settle();
+    expect(s.local().y).toBeCloseTo(REST_Y(0.1), 1);
+  });
+
   it('walks up the plank ramp onto the ground slab', async () => {
     const s = await setup();
     s.put(1.8, -0.55, 8); // on the curved ground in front: the ramp foot is ~0.5 m under the tangent plane
