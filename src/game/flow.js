@@ -281,6 +281,7 @@ export function createFlow(app) {
 
   // What the label over a point says: some of them change with what the point would do now.
   const LABELS = {
+    person: (pt) => app.mobile && pt.label === 'Meow' ? 'Say hello' : pt.label,
     look: () => 'Look outside',
     lift: (pt) => liftOf(pt)?.label(stopOfPoint(pt.id)) ?? 'Lift',
     bowl: () => (bowl.empty ? 'Pour some more' : 'Eat'),
@@ -294,7 +295,11 @@ export function createFlow(app) {
     if (flow.state === 'play') think(food);
   });
   events.on('point:blur', () => ui.label.hide());
-  events.on('ui:meow', () => flow.state === 'play' && cat.mode === 'play' && cat.act('meow'));
+  function meow() {
+    if (flow.state === 'play' && cat.mode === 'play') cat.act('meow');
+  }
+  events.on('ui:meow', meow);
+  app.interactions.on('person', meow);
 
   // The cat looks at the thing, then says what it thinks of it.
   // Esc or Start over meanwhile (run moves on) silences what was about to be said.

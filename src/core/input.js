@@ -1,4 +1,4 @@
-// Keyboard and pointer. Actions are names, not keys, so touch controls can join later.
+// Keyboard, camera drag and touch controls share the same gameplay actions.
 const KEYS = {
   Space: 'jump',
   ShiftLeft: 'run',
@@ -21,7 +21,9 @@ export function createInput(dom) {
   const frameEdges = new Set(); // actions pressed since endFrame()
   const latched = new Set(); // actions pressed and not yet taken by a fixed step
   let simAxis = null;
-  let dragging = false;
+  let dragId = null;
+  let lastX, lastY;
+  let stickX = 0, stickY = 0;
 
   const input = {
     enabled: true,
@@ -31,7 +33,7 @@ export function createInput(dom) {
     /** Any key or click since the last endFrame(): lets a thought bubble be skipped. */
     any: false,
 
-    down: (action) => input.enabled && down.has(action),
+    down: (action) => input.enabled && (down.has(action) || (action === 'run' && Math.hypot(stickX, stickY) >= 0.9)),
     /** True during the frame in which the action went down. */
     pressed: (action) => input.enabled && frameEdges.has(action),
     /** True once per press, however many fixed steps the frame has. For the fixed step. */
@@ -42,8 +44,8 @@ export function createInput(dom) {
 
     /** Call at the start of each fixed step. */
     sample() {
-      let x = 0;
-      let y = 0;
+      let x = stickX;
+      let y = stickY;
       for (const code of held) {
         const a = AXIS[code];
         if (a) {
@@ -72,6 +74,19 @@ export function createInput(dom) {
     flush() {
       frameEdges.clear();
       latched.clear();
+    },
+
+    setStick(x, y) {
+      stickX = x;
+      stickY = y;
+    },
+
+    // A tap can begin and end between physics steps. Latch it like a key press.
+    tap(action) {
+      if (!input.enabled) return;
+      frameEdges.add(action);
+      latched.add(action);
+      input.any = true;
     },
 
     /** For tests: simulate('axis', {x, y} | null), simulate('jump'), simulate('run', true|false). */
@@ -108,21 +123,30 @@ export function createInput(dom) {
   window.addEventListener('blur', () => {
     held.clear();
     down.clear();
-    dragging = false;
+    dragId = null;
+    input.setStick(0, 0);
     input.flush();
     input.endFrame();
   });
   dom.addEventListener('pointerdown', (e) => {
-    dragging = true;
+    if (dragId !== null) return;
+    dragId = e.pointerId;
+    lastX = e.clientX;
+    lastY = e.clientY;
     input.any = true;
     dom.setPointerCapture?.(e.pointerId);
   });
   dom.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    input.drag.dx += e.movementX;
-    input.drag.dy += e.movementY;
+    if (dragId !== e.pointerId) return;
+    // Touch browsers can report zero movementX/Y even during a swipe.
+    input.drag.dx += e.clientX - lastX;
+    input.drag.dy += e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
   });
-  const stop = () => (dragging = false);
+  const stop = (e) => {
+    if (dragId === e.pointerId) dragId = null;
+  };
   dom.addEventListener('pointerup', stop);
   dom.addEventListener('pointercancel', stop);
   dom.addEventListener('lostpointercapture', stop);

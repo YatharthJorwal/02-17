@@ -2,6 +2,7 @@
 // while loading, sit over the planet on the title, and move to the corner to become the way back.
 import '../styles/ui.css';
 import { Vector3 } from 'three';
+import { bindStick } from './touch.js';
 
 const TARGET = 137; // 02:17, in minutes
 const _v = new Vector3();
@@ -40,6 +41,13 @@ const HTML = /* html */ `
     </svg>
   </button>
   <button class="meow" aria-label="Meow"><span>meow</span></button>
+  <div class="stick" role="group" aria-label="Move. Push to the edge to run."><i></i></div>
+  <button class="jump" aria-label="Jump">
+    <svg viewBox="0 0 32 26" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3">
+      <path d="M7 13 16 4 25 13M16 5V21M6 23H3M26 23H29"/>
+    </svg>
+    jump
+  </button>
   <div class="hints">
     <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk</span>
     <span><kbd>Shift</kbd> run</span>
@@ -49,7 +57,7 @@ const HTML = /* html */ `
   </div>
   <div class="speeches"></div>
   <div class="pin" aria-hidden="true"><i></i><i></i><b></b></div>
-  <div class="label"><div class="label__in"><span></span><kbd>E</kbd></div></div>
+  <div class="label"><button class="label__in" disabled><span></span><kbd>E</kbd></button></div>
   <div class="bubble"><i></i><i></i><div class="bubble__in"><span></span></div></div>
   <div class="card" role="dialog" aria-modal="false" aria-labelledby="card-title">
     <button class="card__close" aria-label="Close">&times;</button>
@@ -69,12 +77,28 @@ export function createUI(app) {
   const clock = $('.clock');
   const digits = [...clock.querySelectorAll('b')];
   const label = $('.label');
+  const prompt = $('.label__in');
   const bubble = $('.bubble');
   const bubbleText = $('.bubble__in span');
   const card = $('.card');
   const hints = $('.hints');
   const pinEl = $('.pin');
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  root.classList.toggle('touch', app.mobile);
+  const resetStick = bindStick($('.stick'), app.input);
+  // Also support a touch on a hybrid device with a mouse as the primary pointer.
+  window.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') root.classList.add('touch');
+  }, true);
+  app.events.on('flow:state', (state) => {
+    root.classList.toggle('playing', state === 'play');
+    if (state !== 'play') resetStick();
+  });
+  $('.jump').addEventListener('pointerdown', () => app.input.tap('jump'));
+  $('.jump').addEventListener('click', (e) => {
+    if (!e.detail) app.input.tap('jump');
+  });
+  prompt.addEventListener('click', () => app.input.tap('interact'));
 
   // ---- the time ----
   function setClock(minutes) {
@@ -131,6 +155,18 @@ export function createUI(app) {
     const h = window.innerHeight;
     let x = (_v.x * 0.5 + 0.5) * w;
     let y = (-_v.y * 0.5 + 0.5) * h;
+    if (el === bubble && root.classList.contains('touch')) {
+      // Reserve the full line width while typing so the bubble stays still near an edge.
+      const margin = Math.min(165, w * 0.38) + 21;
+      x = Math.max(margin, Math.min(w - margin, x));
+      y = Math.max(150, Math.min(h - 8, y));
+    }
+    if (el === label && root.classList.contains('touch')) {
+      // A reachable, stationary target even when the cat faces away from the object.
+      el.style.transform = '';
+      el.style.visibility = 'visible';
+      return;
+    }
     if (el === label && _v.z < 1 && Math.abs(_v.x) <= 1.1 && Math.abs(_v.y) <= 1.1) {
       x = Math.max(labelMargin, Math.min(w - labelMargin, x));
       y = Math.max(80, Math.min(h - 8, y));
@@ -215,6 +251,7 @@ export function createUI(app) {
   function closeCard() {
     if (!cardDone) return;
     card.classList.remove('on');
+    root.classList.remove('reading');
     cardReturnFocus?.focus?.();
     const done = cardDone;
     cardDone = null;
@@ -308,6 +345,7 @@ export function createUI(app) {
     label: {
       /** @param {{ text: string, key?: string, anchor: () => Vector3 }} options */
       show({ text, key = 'E', anchor }) {
+        prompt.disabled = false;
         label.querySelector('span').textContent = text;
         label.querySelector('kbd').textContent = key;
         labelAnchor = anchor;
@@ -316,6 +354,7 @@ export function createUI(app) {
         label.classList.add('on');
       },
       hide() {
+        prompt.disabled = true;
         label.classList.remove('on');
         labelAnchor = null;
       },
@@ -347,6 +386,8 @@ export function createUI(app) {
       /** @returns {Promise<void>} when it is closed */
       open({ kicker = '', title, body = [], links = [] }) {
         closeCard();
+        resetStick();
+        root.classList.add('reading');
         $('.card__kicker').textContent = kicker;
         $('#card-title').textContent = title;
         $('.card__body').replaceChildren(...body.map((text) => Object.assign(document.createElement('p'), { textContent: text })));
@@ -354,6 +395,7 @@ export function createUI(app) {
           ...links.map((link) => Object.assign(document.createElement('a'), { href: link.url, target: '_blank', rel: 'noopener', textContent: link.label })),
         );
         cardReturnFocus = document.activeElement;
+        card.scrollTop = 0;
         card.classList.add('on');
         ($('.card__links a') ?? $('.card__close')).focus({ preventScroll: true });
         app.events.emit('ui:card', true);

@@ -74,8 +74,8 @@ export function codeCells(rand, n = 17) {
  * A scribble line is a pen stroke in place of words. qr puts a made-up code square in the middle of the lines:
  * the first half of them (rounded up) above it, the rest below.
  */
-export function paintSign(node, spec) {
-  const { canvas, ctx, commit } = createScreen(node, 256, { glow: spec.glow });
+export function paintSign(node, spec, height = 256) {
+  const { canvas, ctx, commit } = createScreen(node, height, { glow: spec.glow });
   const { width: W, height: H } = canvas;
   const rand = seeded(node.name + spec.lines.map((line) => line.text ?? '~').join('|'));
   ctx.fillStyle = spec.bg ?? '#232a4d';

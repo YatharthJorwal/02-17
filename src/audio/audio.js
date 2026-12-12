@@ -4,22 +4,20 @@
 // Levels: a sound's envelopes add up to 0.6 at most at any moment (tests/ground.test.js measures it), the night air
 // is 0.06, and the master is 0.7: two of the loudest at once still stay under full scale.
 
-// The cat's voice: a sawtooth whose pitch walks through `pitch` (Hz) while its mouth, a band-pass, opens and closes
-// through `mouth` (Hz) and its loudness follows `shape` (parts of `peak`), all spread evenly over `dur` seconds.
-// The old meow peaked at 0.1 behind a narrower filter; these are about three times as loud.
+// Pitch and mouth resonance in Hz, shape as a fraction of peak. Each curve spans dur seconds.
 export const MEOWS = [
   // a short chirp
-  [{ pitch: [640, 1040, 960], mouth: [1300, 2500, 2100], shape: [0, 1, 0.8, 0], dur: 0.17, peak: 0.3 }],
+  [{ pitch: [455, 610, 720, 695, 540], mouth: [700, 1550, 1820, 940], shape: [0, 0.6, 1, 0.8, 0.25, 0], dur: 0.26, peak: 0.3 }],
   // long and plaintive
-  [{ pitch: [540, 770, 750, 640, 450], mouth: [950, 2300, 2000, 1300, 800], shape: [0, 0.8, 1, 0.95, 0.7, 0.4, 0], dur: 1.0, peak: 0.28 }],
+  [{ pitch: [370, 488, 588, 610, 592, 566, 505, 394, 320], mouth: [620, 1360, 1780, 1600, 1180, 630], shape: [0, 0.58, 1, 0.95, 0.7, 0.35, 0], dur: 0.79, peak: 0.28 }],
   // a question, rising
-  [{ pitch: [470, 510, 650, 930], mouth: [850, 1100, 1800, 2600], shape: [0, 0.7, 0.85, 1, 0], dur: 0.46, peak: 0.28 }],
+  [{ pitch: [370, 445, 495, 540, 655, 710, 680], mouth: [600, 1100, 1550, 1800, 1050], shape: [0, 0.7, 0.85, 1, 0.5, 0], dur: 0.46, peak: 0.28 }],
   // low and grumpy, with a rattle in the throat
   [{ pitch: [320, 390, 350, 260], mouth: [620, 1050, 900, 520], shape: [0, 1, 0.9, 0.7, 0], dur: 0.62, peak: 0.34, growl: 31 }],
   // two mews
   [
-    { pitch: [690, 930, 770], mouth: [1300, 2300, 1600], shape: [0, 1, 0.7, 0], dur: 0.2, peak: 0.28 },
-    { pitch: [740, 990, 680], mouth: [1400, 2400, 1300], shape: [0, 1, 0.8, 0.4, 0], dur: 0.27, peak: 0.28, at: 0.27 },
+    { pitch: [450, 640, 570], mouth: [800, 1650, 980], shape: [0, 1, 0.7, 0], dur: 0.2, peak: 0.28 },
+    { pitch: [510, 695, 640, 450], mouth: [850, 1720, 900], shape: [0, 1, 0.8, 0.4, 0], dur: 0.27, peak: 0.28, at: 0.27 },
   ],
 ];
 
@@ -87,34 +85,49 @@ export function createAudio(app) {
     src.stop(t + attack + decay + 0.05);
   }
 
-  // one voice of MEOWS
-  function mew({ pitch, mouth, shape, dur, peak, at = 0, growl }, tune) {
-    const t = ctx.currentTime + at;
-    const osc = ctx.createOscillator();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueCurveAtTime(Float32Array.from(pitch, (hz) => hz * tune), t, dur);
-    const f = ctx.createBiquadFilter();
-    f.type = 'bandpass';
-    f.Q.value = 1.6;
-    f.frequency.setValueCurveAtTime(Float32Array.from(mouth), t, dur);
-    const gain = ctx.createGain();
-    gain.gain.setValueCurveAtTime(Float32Array.from(shape, (part) => part * peak), t, dur);
-    let out = osc.connect(f);
-    if (growl) {
-      // shaken before the envelope, so the rattle fades with the voice
-      const throat = ctx.createGain();
-      const lfo = ctx.createOscillator();
-      const depth = ctx.createGain();
-      lfo.frequency.value = growl;
-      depth.gain.value = 0.45;
-      lfo.connect(depth).connect(throat.gain);
-      lfo.start(t);
-      lfo.stop(t + dur + 0.05);
-      out = out.connect(throat);
+  // A soft fundamental plus a nasal overtone that opens into the vowel and closes again.
+  // Keep the fundamental audible even when the mouth resonance is between harmonics.
+  const voices = new Map();
+  function renderVoice({ pitch, mouth, dur, growl }) {
+    const rate = 16000; // the highest harmonic is below 5 kHz
+    const buffer = ctx.createBuffer(1, Math.ceil(dur * rate), rate);
+    const samples = buffer.getChannelData(0);
+    const curve = (values, u) => {
+      const x = u * (values.length - 1);
+      const i = Math.floor(x);
+      const f = x - i;
+      return values[i] + (values[i + 1] - values[i]) * f * f * (3 - 2 * f);
+    };
+    let phase = 0;
+    const tau = Math.PI * 2;
+    for (let i = 0; i < samples.length; i++) {
+      const u = i / samples.length;
+      const s = i / rate;
+      const hz = curve(pitch, u) * (1 + 0.014 * Math.sin(tau * 6.8 * s));
+      phase += tau * hz / rate;
+      const resonance = curve(mouth, u);
+      let voice = 0.5 * Math.sin(phase);
+      for (let h = 2; h <= 6; h++) {
+        const offset = (hz * h - resonance) / 350;
+        voice += (0.85 / h) * Math.sin(phase * h) / (1 + offset * offset);
+      }
+      const rattle = growl ? 0.8 + 0.2 * Math.sin(tau * growl * s) : 1;
+      samples[i] = Math.tanh(voice * 1.45) * rattle;
     }
-    out.connect(gain).connect(master);
-    osc.start(t);
-    osc.stop(t + dur + 0.05);
+    return buffer;
+  }
+
+  function mew(voice, tune) {
+    const { shape, peak, dur, at = 0 } = voice;
+    if (!voices.has(voice)) voices.set(voice, renderVoice(voice));
+    const source = ctx.createBufferSource();
+    source.buffer = voices.get(voice);
+    source.playbackRate.value = tune;
+    const t = ctx.currentTime + at / tune;
+    const gain = ctx.createGain();
+    gain.gain.setValueCurveAtTime(Float32Array.from(shape, (part) => part * peak), t, dur / tune);
+    source.connect(gain).connect(master);
+    source.start(t);
   }
 
   const sounds = {

@@ -176,8 +176,8 @@ def basket(x, y, r, h, fill, z=-0.05):
 
 # ---------------------------------------------------------------- stall_a: vegetables
 
-def build_a(rng):
-    surf, ang = table(0, -0.45, 2.1, 1.0, 0.74, 0.92)
+def build_a(rng, lower=0):
+    surf, ang = table(0, -0.45, 2.1, 1.0, 0.74 - lower, 0.92 - lower)
     heap(rng, -0.62, -0.64, surf, ang, (0.5, 0.36, 0.13), "cloth_red", "cloth_red", (0.11, 0.11, 0.095), 8)
     heap(rng, 0.0, -0.62, surf, ang, (0.5, 0.36, 0.12), "plum", "plum", (0.21, 0.09, 0.09), 6)
     heap(rng, 0.62, -0.64, surf, ang, (0.48, 0.34, 0.08), "leaf_dark", "leaf_light", (0.16, 0.035, 0.035), 8,
@@ -540,13 +540,19 @@ def tris(objs):
 
 
 def build(name):
-    fr, contents, patches, bulb_x, slate_x, flicker = STALLS[name]
-    lib.PALETTE["paint_cloth"] = CLOTH[name]
+    # Keep the same frame and produce arrangement for the seated seller.
+    low = name == "stall_a_low"
+    style = "stall_a" if low else name
+    fr, contents, patches, bulb_x, slate_x, flicker = STALLS[style]
+    lib.PALETTE["paint_cloth"] = CLOTH[style]
     lib.reset()
     root = lib.asset(name, kind="prop")
-    rng = random.Random(name)
+    rng = random.Random(style)
     build_frame(name, fr, patches, bulb_x, slate_x, flicker)
-    contents(rng)
+    if low:
+        build_a(rng, lower=0.36)
+    else:
+        contents(rng)
     static = [o for o in root.children if o.type == "MESH" and not o.name.startswith(lib.PREFIXES)]
     lib.join(static, name + "_body")
     for i, (x, y) in enumerate(((-XP, -YP), (XP, -YP), (-XP, YP), (XP, YP)), start=1):
@@ -589,7 +595,8 @@ def lineup():
 
 def main():
     args = lib.argv()
-    keys = [a for a in args if a in STALLS] or ([] if args else list(STALLS))
+    models = [*STALLS, "stall_a_low"]
+    keys = [a for a in args if a in models] or ([] if args else models)
     for k in keys:
         build(k)
     if not args or "line" in args:

@@ -12,7 +12,7 @@ import { SIGNS } from '../src/content/signs.js';
 import { THOUGHTS } from '../src/content/thoughts.js';
 import { TRAFFIC } from '../src/content/traffic.js';
 import { lanePose, roadFrame } from '../src/life/fleet.js';
-import { OPTIONAL } from '../src/life/person.js';
+import { OPTIONAL, POSES } from '../src/life/person.js';
 
 const dir = new URL('../public/models/', import.meta.url);
 const srcDir = new URL('../src/', import.meta.url);
@@ -230,6 +230,13 @@ describe('points', () => {
   for (const e of placed) for (const p of model(e.asset).parts.points) points.push({ ...p, placement: e.id });
   const kindOf = (p) => DETAILS[p.id]?.kind ?? p.kind;
 
+  it('keeps one DKCC plaque and its link card at the street gate', () => {
+    const plaques = placed.flatMap((e) => model(e.asset).parts.signs.filter((id) => id === 'dkcc').map(() => e.id));
+    expect(plaques).toEqual(['villa_gate']);
+    expect(points.filter((p) => p.id === 'dkcc').map((p) => p.placement)).toEqual(['villa_gate']);
+    expect(DETAILS.dkcc.links[0].url).toBe('https://dkcc-pvt-ltd.netlify.app/');
+  });
+
   it('does something at every point (a card, a line to think, or a kind somebody handles)', () => {
     const dead = [];
     for (const p of points) {
@@ -342,8 +349,7 @@ describe('the cast', () => {
   });
 
   it('gives each person a pose, a way to stand or walk, and no two the same look', () => {
-    const POSES = ['stand', 'sit', 'squat', 'sip', 'cook', 'sleep', 'phone', 'talk', 'sweep'];
-    const bad = PEOPLE.filter((p) => !POSES.includes(p.pose ?? 'stand') || !(p.at || p.walk?.path?.length >= 2)).map((p) => p.id);
+    const bad = PEOPLE.filter((p) => !Object.hasOwn(POSES, p.pose ?? 'stand') || !(p.at || p.walk?.path?.length >= 2)).map((p) => p.id);
     expect(bad).toEqual([]);
     const looks = PEOPLE.map((p) => JSON.stringify([p.look?.paint, [...(p.look?.wear ?? [])].sort()]));
     expect(PEOPLE.filter((p, i) => looks.indexOf(looks[i]) !== i).map((p) => p.id)).toEqual([]);

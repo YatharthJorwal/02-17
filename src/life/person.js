@@ -65,6 +65,14 @@ export const POSES = {
     angles: { lean: 0.15, shoulderL: 0.4, elbowL: 1.0, shoulderR: 0.6, elbowR: 0.6, headPitch: 0.3 },
     move: { shoulderR: [0.25, 1.1], elbowR: [0.3, 1.1] },
   },
+  lock: {
+    // Stay low on bent knees and give the padlock a short tug with the right hand.
+    angles: {
+      drop: -0.22, back: -0.07, hipL: 1.05, hipR: 1.05, kneeL: 1.8, kneeR: 1.8,
+      lean: 1.16, headYaw: -0.35, shoulderL: 2.23, elbowL: 0.13, shoulderR: 1.7, elbowR: 0.15,
+    },
+    move: { lean: [-0.11, 3, 0.35], shoulderR: [-0.31, 3, 0.35], elbowR: [0.36, 3, 0.35], headPitch: [0.12, 3] },
+  },
   sleep: {
     // slumped where they sat: chin on the chest, hands in the lap
     angles: { drop: -0.42, back: -0.4, hipL: 1.5, hipR: 1.5, kneeL: 1.4, kneeR: 1.6, lean: 0.45, headPitch: 0.6, headYaw: 0.25, shoulderL: 0.6, shoulderR: 0.6, elbowL: 0.8, elbowR: 0.8, eyes: 0.1 },

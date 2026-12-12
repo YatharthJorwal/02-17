@@ -57,8 +57,23 @@ export const DETAILS = {
   locked_1: { kind: 'thought' },
   locked_2: { kind: 'thought' },
   locked_3: { kind: 'thought' },
+  locked_stairs: { kind: 'thought' },
 
   // The street
+  espresso: {
+    kind: 'card',
+    kicker: 'at the coffee bar',
+    title: 'CAVARO Barista One',
+    body: ['He needs a machine to stay up all night. I just take a nap at four.'],
+    links: [{ label: 'Explore Barista One', url: 'https://cavaro-barista.netlify.app/' }],
+  },
+  gemstones: {
+    kind: 'card',
+    kicker: 'in the velvet tray',
+    title: 'Vedic Ratna',
+    body: ['Nine little stones. Nine lives. I think this set is mine.'],
+    links: [{ label: 'Explore Vedic Ratna', url: 'https://yatharthwebs.site/Mockup-vedicratna/' }],
+  },
   auren: {
     kind: 'card',
     kicker: 'left on the bench',
@@ -89,7 +104,7 @@ export const DETAILS = {
   hoist_1: { kind: 'lift' },
   hoist_2: { kind: 'lift' },
 
-  // The DKCC villa: the plaque by the gate and the one on the pier share this card
+  // The backlit plaque on the villa's right gatepost
   dkcc: {
     kind: 'card',
     kicker: 'the big house',
@@ -97,7 +112,7 @@ export const DETAILS = {
     // Draft copy by Claude; the owner should rewrite it in his own voice.
     body: [
       'DKCC is a construction company in Delhi. He built its website.',
-      'On it you walk through this villa, room by room, the way the cat just did.',
+      'You can explore this villa room by room there, too. No squeezing through the gate required.',
     ],
     links: [{ label: 'Open DKCC', url: 'https://dkcc-pvt-ltd.netlify.app/' }],
   },

@@ -20,6 +20,7 @@ import { createDogs } from './life/dogs.js';
 import { createPeople } from './life/people.js';
 import { createTraffic } from './life/traffic.js';
 import { createRender } from './render/pipeline.js';
+import { mobile } from './render/quality.js';
 import { createUI } from './ui/ui.js';
 import { createBuildings, storeyOf } from './world/buildings.js';
 import { createGravityField } from './world/gravity.js';
@@ -32,6 +33,7 @@ const FONTS = ['400 32px "Yatra One"', '400 32px "Kalam"', '400 32px "DM Mono"']
 async function boot() {
   const query = new URLSearchParams(location.search);
   const app = { RAPIER, query, events: createEmitter(), time: { elapsed: 0, dt: 0, frame: 0 } };
+  app.mobile = mobile;
   window.__app = app;
 
   app.scene = new Scene();

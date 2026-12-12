@@ -1,8 +1,9 @@
 // The one surface shader: flat colour in two moonlit bands, plus hard-edged pools of light
 // from the nearest light_ markers. No shadows, no textures (except painted signs).
 import { Color, DoubleSide, ShaderMaterial, Vector3, Vector4 } from 'three';
+import { mobile } from './quality.js';
 
-export const MAX_LIGHTS = 12;
+export const MAX_LIGHTS = mobile ? 6 : 12;
 export const MAX_DISCS = 16; // ground patches (render/ground.js)
 export const MAX_PATHS = 40;
 export const MAX_ROADS = 4; // great circles and ring roads (content/layout.js ROADS)

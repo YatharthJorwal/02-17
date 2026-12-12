@@ -19,6 +19,7 @@ export const note = (lines, bg = CREAM, color = INK) => ({ bg, lines: lines.map(
 export const menu = (title, dishes) => ({ bg: '#2a2320', lines: [{ text: title, font: 'yatra', size: 0.14, color: AMBER }, ...dishes.map((text) => ({ text, scribble: true, size: 0.1, color: CREAM }))] });
 
 export const SIGNS = {
+  open: { bg: '#173231', glow: true, lines: [{ text: 'OPEN', font: 'mono', size: 0.57, color: '#ffdb86' }] },
   // His building
   house: { bg: INK, border: CREAM, lines: [{ text: 'B-2/17', font: 'yatra', size: 0.6, color: CREAM }] },
   lift_0: { bg: CREAM, lines: [{ text: 'लिफ़्ट · LIFT', font: 'yatra', size: 0.5, color: RED }] },
@@ -51,7 +52,7 @@ export const SIGNS = {
   qr_f: { bg: '#f4f1ea', qr: true, lines: [{ text: 'PeeTM', font: 'yatra', size: 0.13, color: '#1f4fa0' }, { text: 'SCAN & PAY', font: 'yatra', size: 0.08, color: INK }] },
   menu_f: menu('MENU', ['laddoo', 'barfi', 'jalebi', 'gulab jamun', 'kaju katli', 'rasgulla']),
 
-  // The DKCC villa's plaques (the planter's and the gate pier's): pale stone, dark letters, lit from behind
+  // The DKCC gatepost plaque: pale stone, dark letters, lit from behind
   dkcc: { bg: '#e6dccb', glow: true, lines: [{ text: 'DKCC', font: 'yatra', size: 0.62, color: '#2b2622' }] },
   // The construction site: its board, and the plate on the hoist's mast
   site: { bg: '#f2c230', border: INK, lines: [{ text: 'निर्माण कार्य प्रगति पर', font: 'yatra', size: 0.24, color: INK }, { text: 'WORK IN PROGRESS', font: 'yatra', size: 0.16, color: RED }, { text: 'CONTRACTOR: DKCC', font: 'yatra', size: 0.13, color: INK }] },

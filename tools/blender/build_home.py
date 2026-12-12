@@ -144,6 +144,85 @@ def gate(gid, z0, floor):
     return g
 
 
+def side_stairs():
+    """East wall. Up toward the street, from a locked grille to the first-floor hall."""
+    shell, cut = "f0_shell", "f1_cutwall"
+    x0, x1 = 4.5, 5.48
+    low, high = -0.45, 3.1
+    start, end = 2.54, -2.36
+    count = 20
+    run, rise = (start - end) / count, (high - low) / count
+    iron = "plastic_black"
+
+    # Landings and a cantilevered concrete flight. Leave the space below the steps open.
+    bx(shell, x0, x1, start, 3.65, -1.3, low, "slate", 0.02)
+    col("stairs_base", x0, x1, start, 3.65, -1.3, low)
+    bx(shell, x0, x1, -3.85, end, 2.9, high, "concrete", 0.015)
+    col("stairs_top", x0, x1, -3.85, end, 2.9, high)
+    for i in range(count):
+        y, z = start - i * run, low + (i + 1) * rise
+        bx(shell, x0, x1, y - run, y, z - 0.31, z, "concrete", 0.008)
+        bx(shell, x0, x1 + 0.01, y - 0.055, y + 0.01, z - 0.04, z + 0.005, "cream", 0.005)
+        bx(shell, x1 - 0.07, x1 - 0.04, y - 0.06, y - 0.03, z, z + 1.22, iron, 0)
+        col("stairs_edge", x1 - 0.08, x1, y - run, y, z - 0.3, z + 1.22)
+    angle = math.atan2(rise, run)
+    lib.collider_box("stairs_flight", (x1 - x0, count * math.hypot(run, rise), 0.24),
+                     ((x0 + x1) / 2, (start + end) / 2, (high + low) / 2 - 0.06),
+                     rot=(-math.degrees(angle), 0, 0), anchor="center")
+
+    # Rail wraps around the top landing. Cut it with the east wall in the hallway view.
+    rail = x1 - 0.055
+    for i in range(7):
+        y = -3.82 + i * 0.22
+        bx(cut, rail - 0.02, rail + 0.02, y - 0.02, y + 0.02, high, high + 1.22, iron, 0)
+    for i in range(4):
+        x = 4.6 + i * 0.21
+        bx(cut, x, x + 0.035, -3.84, -3.8, high, high + 1.22, iron, 0)
+    for h in (0.38, 1.22):
+        add(shell, lib.tube("rail", [(rail, start, low + h + rise), (rail, end + run, high + h)], 0.035, mat=iron))
+        add(cut, lib.tube("rail", [(rail, end + run, high + h), (rail, -3.82, high + h),
+                                   (x0, -3.82, high + h)], 0.035, mat=iron))
+    col("stairs_front", x0, x1, -3.85, -3.78, high, high + 1.22)
+    col("stairs_side", rail - 0.04, x1, -3.85, end, high, high + 1.22)
+
+    # Street gate faces the lane. Close the return so the cat cannot slip in behind it.
+    for i in range(7):
+        x = x0 + i * 0.155
+        bx(shell, x, x + 0.04, 3.58, 3.63, low, low + 2.06, iron, 0)
+    for h in (0, 0.94, 2.0):
+        bx(shell, x0, x1, 3.57, 3.64, low + h, low + h + 0.06, iron, 0)
+    col("stairs_return", x0, x1, 3.57, 3.65, low, low + 2.06)
+    col("stairs_gate", x1 - 0.08, x1, start, 3.65, low, low + 2.06)
+
+    # The upstairs door backs onto the continuous wall_e1 collider. Show its inner face too.
+    def door(bucket, x, y, z, grille=False):
+        depth = 0.05 if grille else 0.16
+        for u in (y - 0.53, y + 0.46):
+            bx(bucket, x - depth, x + depth, u, u + 0.07, z, z + 2.1, iron, 0.008)
+        bx(bucket, x - depth, x + depth, y - 0.53, y + 0.53, z + 2.03, z + 2.1, iron, 0.008)
+        if grille:
+            bx(bucket, x - 0.035, x + 0.035, y - 0.46, y + 0.46, z, z + 0.86, "auto_green", 0.01)
+            for i in range(6):
+                u = y - 0.35 + i * 0.14
+                bx(bucket, x - 0.02, x + 0.02, u - 0.015, u + 0.015, z + 0.84, z + 2.04, iron, 0)
+        for side in ([1] if grille else [-1, 1]):
+            face = x if grille else (4.5 if side > 0 else 4.3)
+            def panel(d, w, a, b, c, e, mat):
+                mid = face + side * d
+                bx(bucket, mid - w, mid + w, y + a, y + b, z + c, z + e, mat, 0.008)
+            if not grille:
+                panel(0.025, 0.025, -0.46, 0.46, 0, 2.03, "auto_green")
+                for h in (0.15, 1.18):
+                    panel(0.06, 0.015, -0.36, 0.36, h, h + 0.7, "tin")
+            panel(0.075, 0.025, -0.46, 0.52, 0.97, 1.05, iron)
+            panel(0.12, 0.025, 0.25, 0.34, 0.89, 1.01, "steel")
+            panel(0.14, 0.04, 0.22, 0.37, 0.8, 0.94, "auto_yellow")
+    door(shell, rail, 3.09, low, True)
+    door(cut, 4.4, -3.0, high)
+    bx("f1_shell", 4.0, 4.28, -3.44, -2.56, high, high + 0.025, "wall_ochre", 0.008)
+    lib.point("locked_stairs", (3.94, -3.0, 3.4), "thought", "Stairwell", 0.85)
+
+
 def main():
     lib.reset()
     root = lib.asset(NAME, kind="building")
@@ -258,8 +337,9 @@ def main():
     W("f1_cutwall", "s", 3.3, 3.9, 1.0, 1.3, False)
     # east
     W("f0_cutwall", "e", -3.0, 1.2, 0.8, 1.0, True)
-    W("f0_shell", "e", 0.4, 1.0, 1.1, 1.2, False)
-    W("f0_shell", "e", 2.6, 1.0, 1.0, 1.2, True)
+    W("f0_shell", "e", -1.55, 0.65, 0.85, 0.8, False)  # under the high end of the flight
+    W("f0_shell", "e", 1.65, 1.25, 1.0, 1.0, True)
+    side_stairs()
     W("f1_cutwall", "e", 0.3, 3.9, 1.1, 1.3, True)
     W("f1_cutwall", "e", 2.7, 3.9, 0.9, 1.3, True)
     # north

@@ -25,6 +25,33 @@ describe('camera rig maths', () => {
 });
 
 describe('camera rig blends', () => {
+  it.each(['bush', 'flowerbed'])('keeps the normal follow view through a walk-through %s', (asset) => {
+    const root = new Group();
+    root.position.set(0, 28, 0);
+    const leaves = new Mesh(new BoxGeometry(1, 0.7, 1), toonMaterial());
+    leaves.position.y = 0.35;
+    root.add(leaves);
+    root.updateMatrixWorld(true);
+    const plant = { asset, root, inverse: root.matrixWorld.clone().invert(), parts: { colliders: [] } };
+    plant.owner = plant;
+    const walker = { up: new Vector3(0, 1, 0), heading: new Vector3(0, 0, 1), position: new Vector3(0, 28.17, -2) };
+    const camera = new PerspectiveCamera();
+    const rig = createRig({
+      camera, cat: { walker }, physics: { cameraDistance: () => Infinity },
+      planet: { placements: new Map([[asset, plant]]) }, input: { axis: { x: 0, y: 0 } }, events: { on() {} },
+    });
+    rig.setMode('follow', { snap: true });
+    rig.update(1 / 60);
+    const offset = camera.position.clone().sub(walker.position);
+    walker.position.z = 0;
+    for (let i = 0; i < 90; i++) rig.update(1 / 60);
+    expect(camera.position.clone().sub(walker.position).distanceTo(offset)).toBeLessThan(0.01);
+    expect(leaves.material.uniforms.uFade.value).toBeLessThan(0.1);
+    walker.position.z = -2;
+    for (let i = 0; i < 90; i++) rig.update(1 / 60);
+    expect(leaves.material.uniforms.uFade.value).toBe(1);
+  });
+
   it('fades an intervening pole without zooming, and still detects the wall behind it', async () => {
     await RAPIER.init();
     const physics = createPhysics({ RAPIER });

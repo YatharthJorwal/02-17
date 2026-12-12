@@ -4,7 +4,7 @@
 //     It is where the FEET are: a sitting person's hips land a thigh's length (about 0.42 m) behind it.
 //     A person inside a building says so with at.placement (they only notice a cat in that building).
 // look: { paint: person colours (CONTRACT 8.5), wear: optional parts shown, scale (0.62 = a child) }. No two alike.
-// pose: stand, sit, squat, sip, cook, sleep, phone, talk, sweep.
+// pose: stand, sit, squat, sip, cook, lock, sleep, phone, talk, sweep.
 // walk: null, or { path: [[lat, lon], ...], speed (m/s), loop (false = walk back the same way), pause }; `at` is ignored.
 //     Stops no more than about 12 m apart, so each straight leg stays on its pavement or lane.
 // react (cat within `near` m, default 2, a meow within 5 m, or a poke): look, greet, shoo, startle, feed, ignore.
@@ -187,13 +187,13 @@ export const PEOPLE = [
     lines: ['Kaun? ...Achha, tu. Aa ja.', 'Pairon ki taraf. Takiya mera hai.', 'Phir se main hi kone mein aa gaya.'],
   },
   {
-    // ironing in the doorway of his shop on the back lane
+    // Checking the padlock in the centre of the shutter.
     id: 'press_wala',
-    at: near('back_1', 1.2, 3.65),
+    at: near('back_1', -0.2, 3.54, -173),
     look: { paint: { p_skin: skin.brown, p_hair: '#262123', p_top: '#f2f2ec', p_bottom: '#6a5a3a', p_shoe: '#2a2220', p_accent: '#3a6ab0' }, wear: ['hair_short', 'moustache', 'vest'] },
-    pose: 'cook',
+    pose: 'lock',
     react: 'look',
-    lines: ['Is shirt pe abhi press ki thi.', 'Tera panja bilkul logo lag raha hai.', 'Doosri taraf bhi laga de. Matching.'],
+    lines: ['Bas, taala laga loon, phir chalte hain.', 'Arre, teri poonchh toh bahar hai na?', 'Chal, aaj tu mujhe ghar chhod de.'],
   },
   {
     // Jaagte raho: walks the whole northern back lane with his lathi, round and round

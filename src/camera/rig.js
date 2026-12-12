@@ -11,6 +11,8 @@ const INTERIOR_DIR = new Vector3(0.6, 0.68, 0.5).normalize(); // building frame:
 // Keep the hoist on the far side of the stair and see over balcony railings.
 const SITE_DIR = new Vector3(-0.26, 1, 0.61).normalize();
 const DECK_DIR = new Vector3(0.29, 1, 0.58).normalize();
+// Keep the shop aisle in line with the doorway when the player turns back.
+const SHOP_DIR = new Vector3(0.09, 0.85, 1).normalize();
 const _axis = new Vector3();
 const _right = new Vector3();
 const _dir = new Vector3();
@@ -114,7 +116,7 @@ export function createRig(app) {
   const end = new Vector3();
   const trace = new Vector3();
 
-  // Only fade a pole that crosses the sight line. Use its local frame on the round world.
+  // Fade thin posts and soft foliage along the sight line without moving the camera.
   function fadePosts(dt) {
     for (const post of posts) {
       const { placement, boxes } = post;
@@ -151,11 +153,13 @@ export function createRig(app) {
     const roots = [];
     for (const p of app.planet.placements.values()) {
       if (p.owner !== p) continue;
-      if (['pole', 'street_lamp', 'park_lamp', 'gali_lamp', 'villa_bollard', 'clothesline', 'clothesline_b'].includes(p.asset)) {
+      const foliage = p.asset === 'bush' || p.asset === 'flowerbed';
+      if (foliage || ['pole', 'street_lamp', 'park_lamp', 'gali_lamp', 'villa_bollard', 'clothesline', 'clothesline_b'].includes(p.asset)) {
         const boxes = [];
-        for (const col of p.parts.colliders) {
-          app.physics.passCamera(col);
-          col.traverse((mesh) => {
+        for (const col of p.parts.colliders) app.physics.passCamera(col);
+        // Walk-through plants have no physics body. Use the visible mesh for their fade.
+        for (const part of foliage ? [p.root] : p.parts.colliders) {
+          part.traverse((mesh) => {
             if (!mesh.isMesh) return;
             mesh.geometry.computeBoundingBox();
             const local = new Matrix4().multiplyMatrices(p.inverse, mesh.matrixWorld);
@@ -264,8 +268,9 @@ export function createRig(app) {
   }
 
   function wantInterior(b) {
-    want.target.copy(app.cat.walker.position).addScaledVector(b.up, 0.3);
-    const direction = b.id === 'site' ? SITE_DIR : app.buildings.current.room === 'v_deck' ? DECK_DIR : INTERIOR_DIR;
+    const room = app.buildings.current.room;
+    want.target.copy(app.cat.walker.position).addScaledVector(b.up, room === 'shop' ? 0.68 : 0.3);
+    const direction = b.id === 'site' ? SITE_DIR : room === 'v_deck' ? DECK_DIR : room === 'shop' ? SHOP_DIR : INTERIOR_DIR;
     _dir.copy(direction).transformDirection(b.root.matrixWorld);
     want.position.copy(want.target).addScaledVector(_dir, 12.5);
     want.up.copy(b.up);

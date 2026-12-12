@@ -704,19 +704,22 @@ def villa_gate():
     k.bx("body", -2.32, 2.32, -0.42, 0.42, 2.98, 3.06, "bronze", 0.02)
     k.bx("body", -2.32, 2.32, -0.42, 0.42, 2.64, 2.72, "bronze", 0.01)
     k.col("lintel", -2.3, 2.3, -0.4, 0.4, 2.7, 3.06)
-    # a fixed bronze side leaf on the right closes 0.8 of the gap; the open leaf leaves 2.0 clear
+    # Fixed side leaf on the right. Leave 10% of the 2.8 m opening clear,
+    # widening the slit to 52 cm at paw level so the cat can slip through.
     side = [k.bx(None, 0.62, 1.32, -0.05, 0.05, -0.1, 2.2, "bronze", 0.01)]
     for i in range(5):
         x = 0.72 + i * 0.13
         side.append(k.bx(None, x - 0.025, x + 0.025, -0.08, -0.05, 0.1, 2.1, "oak", 0))
     lib.join(side, "gate_side")
     k.col("gate_side", 0.62, 1.32, -0.05, 0.05, -0.1, 2.2)
-    leaf = [k.bx(None, -1.32, -1.22, 0.05, 2.05, -0.15, 2.2, "bronze", 0.01)]  # swung open inward, against the drive
-    for i in range(14):
-        y = 0.15 + i * 0.135
-        leaf.append(k.bx(None, -1.22, -1.19, y - 0.03, y + 0.03, 0.1, 2.1, "oak", 0))
+    leaf = []
+    for name, left, right, bottom in (("gate_leaf", -1.39, 0.10, -0.15), ("gate_latch", 0.10, 0.34, 0.52)):
+        leaf.append(k.bx(None, left, right, -0.05, 0.05, bottom, 2.2, "bronze", 0.01))
+        k.col(name, left, right, -0.08, 0.05, bottom, 2.2)
+    for i in range(13):
+        x = -1.30 + i * 0.13
+        leaf.append(k.bx(None, x - 0.03, x + 0.03, -0.08, -0.05, 0.10 if x < 0.10 else 0.58, 2.1, "oak", 0))
     lib.join(leaf, "gate_leaf")
-    k.col("gate_leaf", -1.32, -1.19, 0.05, 2.05, -0.15, 2.2)
     k.bx("body", -1.4, 0.62, -0.35, 0.35, -0.05, 0.02, "travertine", 0.01)  # threshold
     # lanterns on the piers' fronts
     glows = []

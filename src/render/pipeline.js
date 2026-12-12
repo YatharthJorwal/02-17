@@ -3,6 +3,7 @@ import { Color, HalfFloatType, NearestFilter, ShaderMaterial, Vector2, Vector3, 
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { SIGNS } from '../content/signs.js';
 import { createGround } from './ground.js';
+import { mobileResolution } from './quality.js';
 import { paintSign } from './signs.js';
 import { createSky } from './sky.js';
 import { MAX_LIGHTS, paletteFor, shared, toonFor } from './toon.js';
@@ -70,13 +71,13 @@ const inkShader = {
 export function createRender(app) {
   const canvas = document.querySelector('#scene');
   const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  const quality = app.mobile ? mobileResolution(navigator) : null;
   app.renderer = renderer;
 
   // Colour and "info" (normal, surface id, distance) are drawn in one pass into two textures.
   // shortcut: without float render targets there are no ink lines, the scene is drawn straight to the screen.
   const canInk = renderer.extensions.has('EXT_color_buffer_float') && !app.query.has('noink');
-  const target = canInk ? new WebGLRenderTarget(4, 4, { count: 2, type: HalfFloatType, samples: 4 }) : null;
+  const target = canInk ? new WebGLRenderTarget(4, 4, { count: 2, type: HalfFloatType, samples: app.mobile ? 0 : 4 }) : null;
   const ink = canInk ? new FullScreenQuad(new ShaderMaterial(inkShader)) : null;
   if (target) {
     target.textures[1].minFilter = target.textures[1].magFilter = NearestFilter;
@@ -115,7 +116,7 @@ export function createRender(app) {
       }
       for (const [id, node] of Object.entries(parts.signs ?? {})) {
         const spec = signs?.[id] ?? SIGNS[id];
-        if (spec) paintSign(node, spec);
+        if (spec) paintSign(node, spec, app.mobile && !spec.qr ? 128 : 256);
       }
     },
 
@@ -136,6 +137,7 @@ export function createRender(app) {
     },
 
     render() {
+      if (quality?.update(app.time.dt)) render.resize();
       shared.uTime.value = app.time.elapsed;
       const tick = Math.floor(app.time.elapsed * 8);
       for (const light of lights) {
@@ -169,9 +171,9 @@ export function createRender(app) {
     },
 
     resize() {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      renderer.setSize(w, h, false);
+      const w = Math.max(1, window.innerWidth);
+      const h = Math.max(1, window.innerHeight);
+      renderer.setDrawingBufferSize(w, h, Math.min(window.devicePixelRatio, quality?.ratio(w, h) ?? 1.5));
       if (target) {
         const size = renderer.getDrawingBufferSize(new Vector2());
         target.setSize(size.x, size.y);

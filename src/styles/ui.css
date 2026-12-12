@@ -487,6 +487,9 @@ kbd {
 .label.on .label__in {
   scale: 1;
 }
+.label:not(.on) .label__in {
+  pointer-events: none;
+}
 .label__in::before,
 .bubble__in::before,
 .card::before {
@@ -619,6 +622,111 @@ kbd {
   font-size: 15px !important;
   opacity: 0.65;
 }
+
+/* Thumb controls sit clear of the camera drag surface and the phone's home indicator. */
+.stick, .jump { display: none; }
+#ui.touch {
+  --edge: clamp(14px, 4vmin, 24px);
+  --right: max(var(--edge), env(safe-area-inset-right));
+  --left: max(var(--edge), env(safe-area-inset-left));
+  --bottom: max(var(--edge), env(safe-area-inset-bottom));
+  --pad: clamp(102px, 29vmin, 138px);
+  -webkit-tap-highlight-color: transparent;
+}
+#ui.touch .keys, #ui.touch .hints, #ui.touch .card__hint,
+#ui.touch .label kbd, #ui.touch:not(.playing) .meow,
+#ui.touch.reading .meow, #ui.touch.reading .label { display: none; }
+#ui.touch .grain { animation: none; mix-blend-mode: normal; opacity: 0.045; }
+#ui.touch .clock[data-at='corner'] {
+  top: max(15px, env(safe-area-inset-top));
+  left: var(--left);
+  font-size: 116px;
+}
+#ui.touch .sound {
+  top: max(6px, env(safe-area-inset-top));
+  right: var(--right);
+}
+#ui.touch button { touch-action: manipulation; }
+#ui.touch.playing:not(.reading) :is(.stick, .jump) {
+  display: grid;
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  border-radius: 50%;
+  box-sizing: border-box;
+  place-content: center;
+  justify-items: center;
+}
+.stick {
+  width: var(--pad);
+  height: var(--pad);
+  left: var(--left);
+  bottom: var(--bottom);
+  background: radial-gradient(circle, #17193888 0 56%, #17193844 57%);
+  border: 2px solid #efe4c899;
+  box-shadow: inset 0 0 0 3px #1b1d3a55, 0 2px 6px #080b262e;
+}
+.stick i {
+  width: calc(var(--pad) * 0.41);
+  aspect-ratio: 1;
+  background: var(--paper);
+  border-radius: 49% 52% 48% 54%;
+  box-shadow: inset 0 0 0 3px var(--ink), inset 0 -6px 0 #c6b997, 1px 4px 0 #080b2659;
+  transition: transform 0.12s ease-out;
+  pointer-events: none;
+}
+.stick.held { border-color: var(--amber); }
+.stick.held i { transition: none; background: var(--amber); }
+#ui.touch .jump {
+  right: var(--right);
+  bottom: calc(var(--bottom) + 9px);
+  width: 72px;
+  height: 72px;
+  background: var(--enamel);
+  border: 3px solid var(--ink);
+  box-shadow: inset 0 0 0 2px var(--paper), 2px 4px 0 #080b2670;
+  font: 700 17px/1 var(--hand);
+  rotate: 4deg;
+}
+.jump svg { width: 29px; margin-bottom: 3px; }
+#ui.touch .jump:active { scale: 0.93; }
+#ui.touch .meow {
+  right: calc(var(--right) + 82px);
+  bottom: calc(var(--bottom) + 4px);
+  height: 48px;
+  font-size: 18px;
+  padding: 6px 13px;
+}
+#ui.touch .label {
+  inset: auto var(--right) calc(var(--bottom) + 96px) auto;
+  z-index: 1;
+}
+#ui.touch .label__in {
+  translate: none;
+  min-height: 46px;
+  padding: 6px 14px;
+  font-size: 18px;
+}
+#ui.touch .label__in::after { content: '›'; color: var(--enamel); font: bold 23px/1 sans-serif; }
+#ui.touch .label__in:active { scale: 0.95; }
+#ui.touch .label__in::before, #ui.touch .meow::before { filter: none; }
+#ui.touch .card {
+  box-sizing: border-box;
+  max-height: calc(100% - 36px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  padding: 18px 20px;
+  box-shadow: 4px 6px 0 #080b2670;
+}
+#ui.touch .card::before { display: none; }
+#ui.touch .card__close { width: 44px; height: 44px; }
+#ui.touch .card h2 { font-size: 28px; padding-right: 18px; }
+#ui.touch .card p, #ui.touch .bubble__in { font-size: 17px; }
+#ui.touch .card__links a { min-height: 44px; box-sizing: border-box; }
+#ui.touch .bubble__in { padding: 9px 13px; }
 
 @media (prefers-reduced-motion: reduce) {
   .grain { animation: none; }

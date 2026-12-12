@@ -160,6 +160,7 @@ describe('sounds', () => {
   // An audio context that keeps every gain's automation, and refuses what a real one refuses.
   function fakeContext() {
     const gains = [];
+    const sources = [];
     const param = (value) => {
       const events = [];
       const at = (v, t) => {
@@ -192,15 +193,22 @@ describe('sounds', () => {
       resume() {},
       createOscillator: () => node({ frequency: param(440) }),
       createBiquadFilter: () => node({ frequency: param(350), Q: param(1) }),
-      createBufferSource: () => node(),
-      createBuffer: (channels, length) => ({ getChannelData: () => new Float32Array(length) }),
+      createBufferSource: () => {
+        const source = node({ playbackRate: param(1) });
+        sources.push(source);
+        return source;
+      },
+      createBuffer: (channels, length) => {
+        const data = new Float32Array(length);
+        return { getChannelData: () => data };
+      },
       createGain() {
         gains.push(param(1));
         return node({ gain: gains.at(-1) });
       },
     };
     vi.stubGlobal('window', { AudioContext: function () { return ctx; } });
-    return { ctx, gains };
+    return { ctx, gains, sources };
   }
 
   /** The most the envelopes add up to at any moment. Straight lines between the points: never under the real curves. */
@@ -243,6 +251,23 @@ describe('sounds', () => {
       if (name === 'meow') expect(level).toBeGreaterThanOrEqual(0.2); // the old one peaked at 0.1
     }
     audio.play('no such sound'); // silent, as the contract says
+  });
+
+  it('renders each meow once with audible, bounded samples', () => {
+    const { audio, ctx, sources } = unlocked();
+    sources.length = 0;
+    vi.spyOn(Math, 'random').mockImplementation(seeded('meow samples'));
+    for (let i = 0; i < 60; i++) {
+      ctx.currentTime += 2;
+      audio.play('meow');
+    }
+    const buffers = new Set(sources.map((source) => source.buffer));
+    expect(buffers.size).toBe(MEOWS.flat().length);
+    for (const buffer of buffers) {
+      const peak = buffer.getChannelData(0).reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
+      expect(peak).toBeGreaterThan(0.3);
+      expect(peak).toBeLessThan(1);
+    }
   });
 
   it('has five meows, each at least twice as loud as the old one, and never the same twice running', () => {

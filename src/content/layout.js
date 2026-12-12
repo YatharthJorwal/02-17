@@ -127,6 +127,12 @@ const bld = (id, kind, wall, boards, paint, more = {}) => ({
 /** Anything else that takes a slot in a row: `make(f, lon, s)` places it on a frame at the kerb facing into the row. */
 const slot = (w, make = () => []) => ({ w, make: (lon, s, gap) => make(frame(s * KERB * M, lon, s > 0 ? 0 : 180), lon, s, gap) });
 
+// The flats above these two shops keep the same frontage as the other B-2 houses.
+const shop = (id, asset, address, color, signs) => ({
+  w: WIDE.d,
+  make: (lon) => [{ id, asset, ...north(lon), paint: { wall_sky: color }, signs: { house_2: plate(address), ...signs } }],
+});
+
 /**
  * One side of the street from quarters [fromLon, toLon, items]: the first item is centred on fromLon and the last on toLon
  * (an item two quarters share is the same object). Neighbours' backs keep 0.16 m apart and what is left over is shared
@@ -201,9 +207,12 @@ const S0 = slot(1.58);
 const NORTH = row(1, [
   [0, 90, [
     HOME,
-    gali('gali_home_e', [['gali_patch_b', 2.2], ['gali_patch', 5.4], ['clothesline', 1.6, -1], ['gali_lamp', 4.0, 1, 0], ['dustbin', 8.0, -1], ['cycle', 6.6, -1, 175, { paint_body: '#2f6fc0' }]]),
+    gali('gali_home_e', [['gali_patch_b', 1.8], ['gali_patch', 5.0], ['clothesline', 1.45, -1], ['gali_lamp', 3.5, 1, 0], ['dustbin', 7.1, -1], ['cycle', 5.5, -1, 175, { paint_body: '#2f6fc0' }]]),
     bld('n_sweets', 'f', '#f0dc8c', [board('शर्मा स्वीट्स', 'SHARMA SWEETS · SINCE 1987', INK, AMBER, CREAM), note(['शुद्ध देसी घी', 'की मिठाई', 'ORDERS FOR SHAADI & PARTY'], RED, CREAM)], { paint_cloth: RED }),
-    bld('n_b2_18', 'd', '#b9a7d6', [plate('B-2/18')]),
+    shop('n_b2_18', 'cavaro', 'B-2/18', '#b9a7d6', {
+      shop_cavaro: board('CAVARO', 'ESPRESSO  ·  COFFEE BAR', '#522c23', CREAM, '#ffc582'),
+      coffee_menu: menu('COFFEE', ['espresso', 'cappuccino', 'latte', 'filter coffee']),
+    }),
     gali('gali_ne', [['gali_patch', 2.2], ['gali_patch_b', 5.4], ['clothesline_b', 3.0, 1], ['clothesline', 7.6, 1], ['water_drum', 8.4, 1], ['crate', 2.6, -1]]),
     bld('n_gupta', 'b', '#e3a6a8', [board('गुप्ता जनरल स्टोर', 'GUPTA GENERAL STORE', BLUE)]),
     bld('n_b2_20', 'j', '#f3bd87', [plate('B-2/20')]),
@@ -214,7 +223,10 @@ const NORTH = row(1, [
     HOME,
     gali('gali_home_w', [['gali_patch', 2.2], ['gali_patch_b', 5.4], ['clothesline', 1.4, 1], ['gali_lamp', 7.0, -1, 0], ['charpai', 4.4, 1, 90]]),
     bld('n_laxmi', 'b', '#7fc4b8', [board('लक्ष्मी किराना', 'LAXMI KIRANA STORE', ORANGE, INK, CREAM)], { tarp_blue: RED }),
-    bld('n_b2_14', 'd', '#e6e2d6', [plate('B-2/14')]),
+    shop('n_b2_14', 'vedic_ratna', 'B-2/14', '#e6e2d6', {
+      shop_vedic_ratna: board('VEDIC RATNA', 'प्राकृतिक रत्न  ·  GEMSTONES', '#103d3e', '#ffda88', CREAM),
+      ratna: board('नवरत्न', null, '#103d3e', '#ffda88'),
+    }),
     bld('n_chemist', 'c', '#d9a441', [board('न्यू दिल्ली मेडिकोज़', 'CHEMIST · 24 HRS', GREEN), board('CYBER CAFE', 'PRINTOUT ₹5 · XEROX', YELLOW, INK, RED)]),
     bld('n_b2_12', 'e', '#9fb0c8', [plate('B-2/12')]),
     CROSS_NW,
@@ -346,7 +358,7 @@ function market() {
         return;
       }
       if (what.length > 1) return out.push({ id: `mandi_${what}_${tag}`, asset: what, ...put(MARKET, side * 3.6, slots[i], -side * 90 + (i * 37) % 30 - 15) });
-      const asset = `stall_${what}`;
+      const asset = tag === 'w0' ? 'stall_a_low' : `stall_${what}`; // Sabzi Amma sits behind this one.
       const list = SLATES[what];
       const [top, bottom] = list[dealt[what]++ % list.length];
       out.push({
@@ -413,7 +425,6 @@ function villa() {
   return [
     { id: 'villa', ...at('villa', 0, -4) },
     { id: 'villa_gate', ...at('villa_gate', 0, Z) },
-    { id: 'villa_sign', ...at('villa_sign', 4.7, Z + 1.0) },
     ...walls.map(([x, z, h], i) => ({ id: `villa_wall_${i}`, ...at('villa_wall', x, z, h) })),
     { id: 'villa_pool', ...at('villa_pool', -5.2, 5.2) },
     { id: 'villa_pergola', ...at('villa_pergola', 5.4, 5.0) },
